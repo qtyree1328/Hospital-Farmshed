@@ -1,0 +1,1475 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MA Hospital Foodshed - Input Datasets Viewer</title>
+    <link href="https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.css" rel="stylesheet" />
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        #container {
+            display: flex;
+            height: 100%;
+        }
+
+        #sidebar {
+            width: 380px;
+            background: #f8f9fa;
+            border-right: 1px solid #dee2e6;
+            overflow-y: auto;
+            padding: 20px;
+        }
+
+        h1 {
+            font-size: 22px;
+            margin-bottom: 10px;
+            color: #2c3e50;
+        }
+
+        h2 {
+            font-size: 16px;
+            margin: 20px 0 12px 0;
+            color: #34495e;
+            border-bottom: 2px solid #3498db;
+            padding-bottom: 5px;
+        }
+
+        .dataset-card {
+            background: white;
+            border: 1px solid #e1e4e8;
+            border-radius: 6px;
+            padding: 15px;
+            margin-bottom: 15px;
+            transition: all 0.3s;
+            cursor: move;
+        }
+
+        .dataset-card:hover {
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            border-color: #3498db;
+        }
+
+        .dataset-card.dragging {
+            opacity: 0.5;
+            transform: rotate(2deg);
+        }
+
+        .dataset-card.drag-over {
+            border-top: 3px solid #3498db;
+        }
+
+        .dataset-card h3 {
+            font-size: 15px;
+            color: #2c3e50;
+            margin-bottom: 8px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .card-header-controls {
+            display: flex;
+            gap: 4px;
+            margin-left: auto;
+        }
+
+        .card-reorder-btn {
+            background: #95a5a6;
+            color: white;
+            border: none;
+            padding: 2px 6px;
+            border-radius: 3px;
+            cursor: pointer;
+            font-size: 11px;
+            transition: background 0.2s;
+        }
+
+        .card-reorder-btn:hover {
+            background: #7f8c8d;
+        }
+
+        .card-reorder-btn:disabled {
+            background: #ecf0f1;
+            color: #bdc3c7;
+            cursor: not-allowed;
+        }
+
+        .dataset-card .badge {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 12px;
+            font-size: 11px;
+            font-weight: 600;
+            margin-left: auto;
+        }
+
+        .badge.raster {
+            background: #e74c3c;
+            color: white;
+        }
+
+        .badge.vector {
+            background: #3498db;
+            color: white;
+        }
+
+        .badge.api {
+            background: #2ecc71;
+            color: white;
+        }
+
+        .dataset-card .source {
+            font-size: 12px;
+            color: #7f8c8d;
+            margin-bottom: 6px;
+        }
+
+        .dataset-card .description {
+            font-size: 13px;
+            color: #555;
+            line-height: 1.5;
+            margin-bottom: 8px;
+        }
+
+        .dataset-card .url {
+            font-size: 11px;
+            color: #3498db;
+            word-break: break-all;
+            background: #ecf0f1;
+            padding: 6px;
+            border-radius: 3px;
+            margin-top: 8px;
+        }
+
+        .toggle-layer {
+            margin-top: 10px;
+            padding: 8px;
+            background: #3498db;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            width: 100%;
+            font-size: 12px;
+            transition: background 0.3s;
+        }
+
+        .toggle-layer:hover {
+            background: #2980b9;
+        }
+
+        .toggle-layer.active {
+            background: #27ae60;
+        }
+
+        #map {
+            flex: 1;
+            position: relative;
+        }
+
+        .legend {
+            position: absolute;
+            bottom: 30px;
+            right: 10px;
+            background: white;
+            padding: 15px;
+            border-radius: 6px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+            max-width: 250px;
+            z-index: 1;
+        }
+
+        .legend h4 {
+            margin: 0 0 10px 0;
+            font-size: 14px;
+            color: #2c3e50;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            margin-bottom: 6px;
+            font-size: 12px;
+        }
+
+        .legend-color {
+            width: 20px;
+            height: 20px;
+            margin-right: 8px;
+            border: 1px solid #ccc;
+            border-radius: 3px;
+        }
+
+        .info-box {
+            background: #fff3cd;
+            border: 1px solid #ffc107;
+            border-radius: 4px;
+            padding: 12px;
+            margin-bottom: 15px;
+            font-size: 12px;
+            color: #856404;
+        }
+
+        .stats {
+            background: #e3f2fd;
+            padding: 10px;
+            border-radius: 4px;
+            margin-top: 15px;
+            font-size: 12px;
+        }
+
+        .stats-item {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 4px;
+        }
+
+        .stats-label {
+            font-weight: 600;
+            color: #1976d2;
+        }
+
+        .loading {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(255,255,255,0.95);
+            padding: 20px 40px;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+            z-index: 1000;
+            display: none;
+        }
+
+        .loading.show {
+            display: block;
+        }
+    </style>
+</head>
+<body>
+    <div id="container">
+        <div id="sidebar">
+            <h1>Input Datasets Viewer</h1>
+
+            <div class="info-box">
+                <strong>Note:</strong> This viewer displays the original input datasets used in the MA Hospital Foodshed analysis. Toggle each layer to explore the source data.
+            </div>
+
+            <h2>Available Input Datasets</h2>
+
+            <div id="datasetsContainer">
+                <div class="dataset-card" data-card-index="0">
+                    <h3>
+                        <span>State Boundary</span>
+                        <div class="card-header-controls">
+                            <button class="card-reorder-btn" onclick="moveCardUp(0)">▲</button>
+                            <button class="card-reorder-btn" onclick="moveCardDown(0)">▼</button>
+                        </div>
+                        <span class="badge vector">VECTOR</span>
+                    </h3>
+                    <div class="source">Source: U.S. Census TIGER/Line</div>
+                    <div class="description">Massachusetts state boundary from Census Bureau. Defines the geographic extent for all other datasets.</div>
+                    <div class="url">https://www2.census.gov/geo/tiger/GENZ2023/shp/cb_2023_us_state_500k.zip</div>
+                    <button class="toggle-layer" data-layer="boundary">Show on Map</button>
+                </div>
+
+                <div class="dataset-card" data-card-index="1">
+                    <h3>
+                        <span>Hospitals</span>
+                        <div class="card-header-controls">
+                            <button class="card-reorder-btn" onclick="moveCardUp(1)">▲</button>
+                            <button class="card-reorder-btn" onclick="moveCardDown(1)">▼</button>
+                        </div>
+                        <span class="badge vector">VECTOR</span>
+                    </h3>
+                    <div class="source">Source: HIFLD / OpenStreetMap</div>
+                    <div class="description">Hospital point locations with name and type attributes. Primary source is HIFLD with OpenStreetMap as fallback.</div>
+                    <div class="url">https://opendata.arcgis.com/api/v3/datasets/e1b1f7d5e8f1460f8b16b0e0aefdd8d9_0/download</div>
+                    <button class="toggle-layer" data-layer="hospitals">Show on Map</button>
+                </div>
+
+                <div class="dataset-card" data-card-index="2">
+                    <h3>
+                        <span>Block Groups</span>
+                        <div class="card-header-controls">
+                            <button class="card-reorder-btn" onclick="moveCardUp(2)">▲</button>
+                            <button class="card-reorder-btn" onclick="moveCardDown(2)">▼</button>
+                        </div>
+                        <span class="badge vector">VECTOR</span>
+                    </h3>
+                    <div class="source">Source: Census TIGER/Line 2023</div>
+                    <div class="description">Census block group boundaries for Massachusetts. Provides the geographic units for population analysis.</div>
+                    <div class="url">https://www2.census.gov/geo/tiger/TIGER2023/BG/tl_2023_25_bg.zip</div>
+                    <button class="toggle-layer" data-layer="blockgroups">Show on Map</button>
+                </div>
+
+                <div class="dataset-card" data-card-index="3">
+                    <h3>
+                        <span>Population Data</span>
+                        <div class="card-header-controls">
+                            <button class="card-reorder-btn" onclick="moveCardUp(3)">▲</button>
+                            <button class="card-reorder-btn" onclick="moveCardDown(3)">▼</button>
+                        </div>
+                        <span class="badge api">API</span>
+                    </h3>
+                    <div class="source">Source: ACS 2022 5-Year Estimates</div>
+                    <div class="description">Total population counts (B01003_001E) from American Community Survey, joined to block groups.</div>
+                    <div class="url">https://api.census.gov/data/2022/acs/acs5</div>
+                    <button class="toggle-layer" data-layer="population">Show Population Density</button>
+                </div>
+
+                <div class="dataset-card" data-card-index="4">
+                    <h3>
+                        <span>Farm Density Layer</span>
+                        <div class="card-header-controls">
+                            <button class="card-reorder-btn" onclick="moveCardUp(4)">▲</button>
+                            <button class="card-reorder-btn" onclick="moveCardDown(4)">▼</button>
+                        </div>
+                        <span class="badge vector">VECTOR</span>
+                    </h3>
+                    <div class="source">Source: USDA NASS CDL + OpenStreetMap (Merged)</div>
+                    <div class="description">Combined weighted farm polygons from CDL raster vectorization and OSM farm features. Each polygon has a food_weight (0-1) representing food production importance. Aggregated into hex and block group views.</div>
+                    <div style="font-size: 11px; margin-top: 6px; padding: 6px; background: #fff3cd; border-radius: 3px; border-left: 3px solid #ffc107;">
+                        <strong>Merged Dataset:</strong><br>
+                        • CDL polygons: 122,487 (vectorized from weighted raster)<br>
+                        • OSM features: 13,346 (farm boundaries)<br>
+                        • Total: 135,833 polygons<br>
+                        • Food weight range: 0.2 - 0.85
+                    </div>
+                    <div class="url" style="margin-top: 8px;">CDL: https://www.nass.usda.gov/Research_and_Science/Cropland/Release/datasets/2023/cdl_2023_25.tif</div>
+                    <div class="url">OSM: Overpass API Query (landuse~"farmland|farmyard")</div>
+                    <button class="toggle-layer" data-layer="weightedFarms" style="margin-top: 8px;">View Farm Polygons</button>
+                    <button class="toggle-layer" data-layer="cdl" style="margin-top: 5px;">View Hex Analysis</button>
+                    <button class="toggle-layer" data-layer="blockgroupCdl" style="margin-top: 5px;">View Block Group Analysis</button>
+                </div>
+            </div>
+
+            <div class="stats">
+                <h4 style="margin-bottom: 8px; color: #1976d2;">Dataset Statistics</h4>
+                <div class="stats-item">
+                    <span class="stats-label">Hospitals:</span>
+                    <span id="stat-hospitals">Loading...</span>
+                </div>
+                <div class="stats-item">
+                    <span class="stats-label">Block Groups:</span>
+                    <span id="stat-blockgroups">Loading...</span>
+                </div>
+                <div class="stats-item">
+                    <span class="stats-label">Total Population:</span>
+                    <span id="stat-population">Loading...</span>
+                </div>
+                <div class="stats-item">
+                    <span class="stats-label">Analysis Units:</span>
+                    <span id="stat-hexagons">Loading...</span>
+                </div>
+                <div class="stats-item">
+                    <span class="stats-label">CDL Raster:</span>
+                    <span id="stat-cdl">47MB (17510x30694) - 26.4% ag</span>
+                </div>
+            </div>
+        </div>
+
+        <div id="map">
+            <div class="loading" id="loading">Loading data...</div>
+            <div id="legend" class="legend" style="display: none;"></div>
+        </div>
+    </div>
+
+    <script src="https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.js"></script>
+    <script>
+        // Initialize map
+        const map = new maplibregl.Map({
+            container: 'map',
+            style: {
+                version: 8,
+                sources: {
+                    'satellite': {
+                        type: 'raster',
+                        tiles: ['https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],
+                        tileSize: 256,
+                        attribution: 'Tiles © Esri — Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community'
+                    }
+                },
+                layers: [
+                    { id: 'satellite', type: 'raster', source: 'satellite' }
+                ]
+            },
+            center: [-71.5, 42.1],
+            zoom: 7
+        });
+
+        // Data paths
+        const dataPaths = {
+            boundary: '../data_out/ma_boundary.geojson',
+            hospitals: '../data_out/hospitals_ma.geojson',
+            blockgroups: '../data_out/pop_blockgroups_ma.geojson',
+            farmScore: '../data_out/h3_farm_score_ma.geojson',
+            blockgroupFarmScore: '../data_out/blockgroup_farm_score_ma.geojson',
+            blockgroupBufferFarm: '../data_out/blockgroup_buffer_farm_analysis.geojson',
+            blockgroupBufferCDL: '../data_out/blockgroup_buffer_cdl_analysis.geojson',
+            farmFeatures: '../data_out/osm_farm_features_ma.geojson',
+            weightedFarmPolygons: '../data_out/weighted_farm_polygons_massachusetts.geojson',
+            cdlImageBinary: './cdl_binary.png',
+            cdlImageFull: './cdl_full.png',
+            cdlBounds: './cdl_bounds.json'
+        };
+
+        let loadedData = {};
+        let isInitialLoad = true;
+        const layerVisibility = {
+            boundary: false,
+            hospitals: false,
+            blockgroups: false,
+            population: false,
+            cdl: false,
+            cdlRasterBinary: false,
+            cdlRasterFull: false,
+            farms: false,
+            farmPolygons: false,
+            blockgroupCdl: false,
+            farmBuffer: false,
+            cdlBuffer: false,
+            weightedFarms: false
+        };
+
+        // Load and add data sources
+        map.on('load', async () => {
+            const loading = document.getElementById('loading');
+            loading.classList.add('show');
+
+            try {
+                // Load boundary
+                const boundaryData = await fetch(dataPaths.boundary).then(r => r.json());
+                loadedData.boundary = boundaryData;
+
+                map.addSource('boundary', {
+                    type: 'geojson',
+                    data: boundaryData
+                });
+
+                map.addLayer({
+                    id: 'boundary-fill',
+                    type: 'fill',
+                    source: 'boundary',
+                    layout: { visibility: 'none' },
+                    paint: {
+                        'fill-color': '#3498db',
+                        'fill-opacity': 0.1
+                    }
+                });
+
+                map.addLayer({
+                    id: 'boundary-line',
+                    type: 'line',
+                    source: 'boundary',
+                    layout: { visibility: 'none' },
+                    paint: {
+                        'line-color': '#2c3e50',
+                        'line-width': 3
+                    }
+                });
+
+                // Fit to boundary
+                const bounds = getBounds(boundaryData);
+                map.fitBounds(bounds, { padding: 50 });
+
+                // Load hospitals
+                const hospitalsData = await fetch(dataPaths.hospitals).then(r => r.json());
+                loadedData.hospitals = hospitalsData;
+
+                map.addSource('hospitals', {
+                    type: 'geojson',
+                    data: hospitalsData
+                });
+
+                map.addLayer({
+                    id: 'hospitals',
+                    type: 'circle',
+                    source: 'hospitals',
+                    layout: { visibility: 'none' },
+                    paint: {
+                        'circle-color': '#e74c3c',
+                        'circle-radius': 8,
+                        'circle-stroke-width': 2,
+                        'circle-stroke-color': '#ffffff'
+                    }
+                });
+
+                // Load block groups
+                const blockgroupsData = await fetch(dataPaths.blockgroups).then(r => r.json());
+                loadedData.blockgroups = blockgroupsData;
+
+                map.addSource('blockgroups', {
+                    type: 'geojson',
+                    data: blockgroupsData
+                });
+
+                map.addLayer({
+                    id: 'blockgroups-fill',
+                    type: 'fill',
+                    source: 'blockgroups',
+                    layout: { visibility: 'none' },
+                    paint: {
+                        'fill-color': '#95a5a6',
+                        'fill-opacity': 0.3
+                    }
+                });
+
+                map.addLayer({
+                    id: 'blockgroups-line',
+                    type: 'line',
+                    source: 'blockgroups',
+                    layout: { visibility: 'none' },
+                    paint: {
+                        'line-color': '#7f8c8d',
+                        'line-width': 1
+                    }
+                });
+
+                map.addLayer({
+                    id: 'population',
+                    type: 'fill',
+                    source: 'blockgroups',
+                    layout: { visibility: 'none' },
+                    paint: {
+                        'fill-color': [
+                            'interpolate',
+                            ['linear'],
+                            ['get', 'pop_density'],
+                            0, '#f7fbff',
+                            100, '#deebf7',
+                            500, '#9ecae1',
+                            1000, '#4292c6',
+                            2000, '#2171b5',
+                            5000, '#08519c'
+                        ],
+                        'fill-opacity': 0.7
+                    }
+                });
+
+                // Load farm score (CDL-derived data - HEX version)
+                const farmScoreData = await fetch(dataPaths.farmScore).then(r => r.json());
+                loadedData.farmScore = farmScoreData;
+
+                map.addSource('farmScore', {
+                    type: 'geojson',
+                    data: farmScoreData
+                });
+
+                // CDL layer - shows agricultural crop area fraction derived from CDL raster (HEX)
+                map.addLayer({
+                    id: 'cdl',
+                    type: 'fill',
+                    source: 'farmScore',
+                    layout: { visibility: 'none' },
+                    paint: {
+                        'fill-color': [
+                            'interpolate',
+                            ['linear'],
+                            ['get', 'AgCropAreaFrac'],
+                            0, '#f7f7f7',
+                            0.1, '#d9f0a3',
+                            0.3, '#addd8e',
+                            0.5, '#78c679',
+                            0.7, '#31a354',
+                            0.9, '#006837'
+                        ],
+                        'fill-opacity': 0.75
+                    }
+                });
+
+                // Load block group farm score (CDL-derived data - BLOCK GROUP version)
+                const bgFarmScoreData = await fetch(dataPaths.blockgroupFarmScore).then(r => r.json());
+                loadedData.blockgroupFarmScore = bgFarmScoreData;
+
+                map.addSource('blockgroupFarmScore', {
+                    type: 'geojson',
+                    data: bgFarmScoreData
+                });
+
+                // Block group CDL layer
+                map.addLayer({
+                    id: 'blockgroupCdl',
+                    type: 'fill',
+                    source: 'blockgroupFarmScore',
+                    layout: { visibility: 'none' },
+                    paint: {
+                        'fill-color': [
+                            'interpolate',
+                            ['linear'],
+                            ['get', 'AgCropAreaFrac'],
+                            0, '#f7f7f7',
+                            0.1, '#d9f0a3',
+                            0.3, '#addd8e',
+                            0.5, '#78c679',
+                            0.7, '#31a354',
+                            0.9, '#006837'
+                        ],
+                        'fill-opacity': 0.75
+                    }
+                });
+
+                // Load CDL rasters as image overlays
+                try {
+                    const cdlBoundsData = await fetch(dataPaths.cdlBounds).then(r => r.json());
+                    loadedData.cdlBounds = cdlBoundsData.bounds;
+                    loadedData.cdlBoundsLatLng = new maplibregl.LngLatBounds(
+                        cdlBoundsData.bounds[0],
+                        cdlBoundsData.bounds[1]
+                    );
+                    // bounds format: [[minLng, minLat], [maxLng, maxLat]]
+                    const [minLng, minLat] = cdlBoundsData.bounds[0];
+                    const [maxLng, maxLat] = cdlBoundsData.bounds[1];
+
+                    console.log('CDL Bounds:', { minLng, minLat, maxLng, maxLat });
+                    console.log('CDL Binary URL:', dataPaths.cdlImageBinary);
+                    console.log('CDL Full URL:', dataPaths.cdlImageFull);
+
+                    // Binary CDL (green/gray)
+                    map.addSource('cdl-raster-binary', {
+                        type: 'image',
+                        url: dataPaths.cdlImageBinary,
+                        coordinates: [
+                            [minLng, maxLat], // top-left
+                            [maxLng, maxLat], // top-right
+                            [maxLng, minLat], // bottom-right
+                            [minLng, minLat]  // bottom-left
+                        ]
+                    });
+
+                    map.addLayer({
+                        id: 'cdl-raster-binary-layer',
+                        type: 'raster',
+                        source: 'cdl-raster-binary',
+                        layout: { visibility: 'none' },
+                        paint: { 'raster-opacity': 0.85 }
+                    });
+
+                    // Full CDL (all crop types)
+                    map.addSource('cdl-raster-full', {
+                        type: 'image',
+                        url: dataPaths.cdlImageFull,
+                        coordinates: [
+                            [minLng, maxLat], // top-left
+                            [maxLng, maxLat], // top-right
+                            [maxLng, minLat], // bottom-right
+                            [minLng, minLat]  // bottom-left
+                        ]
+                    });
+
+                    map.addLayer({
+                        id: 'cdl-raster-full-layer',
+                        type: 'raster',
+                        source: 'cdl-raster-full',
+                        layout: { visibility: 'none' },
+                        paint: { 'raster-opacity': 0.85 }
+                    });
+                } catch (e) {
+                    console.warn('Could not load CDL raster images:', e);
+                }
+
+                // Farm features layer (using FarmFeatureDensity metric) - HEX VERSION
+                map.addLayer({
+                    id: 'farms',
+                    type: 'fill',
+                    source: 'farmScore',
+                    layout: { visibility: 'none' },
+                    paint: {
+                        'fill-color': [
+                            'step',
+                            ['get', 'FarmFeatureDensity'],
+                            '#feedde',
+                            0.1, '#fdd0a2',
+                            0.3, '#fdae6b',
+                            0.5, '#fd8d3c',
+                            0.7, '#e6550d',
+                            0.9, '#a63603'
+                        ],
+                        'fill-opacity': 0.7
+                    }
+                });
+
+                map.addLayer({
+                    id: 'farms-outline',
+                    type: 'line',
+                    source: 'farmScore',
+                    layout: { visibility: 'none' },
+                    paint: {
+                        'line-color': '#a63603',
+                        'line-width': 0.5
+                    }
+                });
+
+                // Load buffer-based farm analysis (BLOCK GROUP VERSION)
+                try {
+                    const bgBufferFarmData = await fetch(dataPaths.blockgroupBufferFarm).then(r => r.json());
+                    loadedData.blockgroupBufferFarm = bgBufferFarmData;
+
+                    map.addSource('blockgroupBufferFarm', {
+                        type: 'geojson',
+                        data: bgBufferFarmData
+                    });
+
+                    // Buffer farm accessibility layer
+                    map.addLayer({
+                        id: 'farmBuffer',
+                        type: 'fill',
+                        source: 'blockgroupBufferFarm',
+                        layout: { visibility: 'none' },
+                        paint: {
+                            'fill-color': [
+                                'interpolate',
+                                ['linear'],
+                                ['get', 'farm_accessibility'],
+                                0, '#fff5eb',
+                                20, '#fee6ce',
+                                40, '#fdd0a2',
+                                60, '#fd8d3c',
+                                80, '#e6550d',
+                                100, '#a63603'
+                            ],
+                            'fill-opacity': 0.7
+                        }
+                    });
+
+                    map.addLayer({
+                        id: 'farmBuffer-outline',
+                        type: 'line',
+                        source: 'blockgroupBufferFarm',
+                        layout: { visibility: 'none' },
+                        paint: {
+                            'line-color': '#a63603',
+                            'line-width': 0.3
+                        }
+                    });
+                } catch (e) {
+                    console.warn('Could not load buffer farm analysis:', e);
+                }
+
+                // Load OSM farm feature polygons
+                try {
+                    const farmFeaturesData = await fetch(dataPaths.farmFeatures).then(r => r.json());
+                    loadedData.farmFeatures = farmFeaturesData;
+
+                    map.addSource('farmFeatures', {
+                        type: 'geojson',
+                        data: farmFeaturesData
+                    });
+
+                    // Farm polygons layer
+                    map.addLayer({
+                        id: 'farmPolygons',
+                        type: 'fill',
+                        source: 'farmFeatures',
+                        layout: { visibility: 'none' },
+                        paint: {
+                            'fill-color': '#d62728',
+                            'fill-opacity': 0.7
+                        }
+                    });
+
+                    map.addLayer({
+                        id: 'farmPolygons-outline',
+                        type: 'line',
+                        source: 'farmFeatures',
+                        layout: { visibility: 'none' },
+                        paint: {
+                            'line-color': '#a51a1a',
+                            'line-width': 1
+                        }
+                    });
+                } catch (e) {
+                    console.warn('Could not load farm feature polygons:', e);
+                }
+
+                // Load weighted farm polygons (merged CDL + OSM)
+                try {
+                    const weightedFarmData = await fetch(dataPaths.weightedFarmPolygons).then(r => r.json());
+                    loadedData.weightedFarms = weightedFarmData;
+
+                    map.addSource('weightedFarms', {
+                        type: 'geojson',
+                        data: weightedFarmData
+                    });
+
+                    // Weighted farm polygons layer - color by food_weight
+                    map.addLayer({
+                        id: 'weightedFarms',
+                        type: 'fill',
+                        source: 'weightedFarms',
+                        layout: { visibility: 'none' },
+                        paint: {
+                            'fill-color': [
+                                'interpolate',
+                                ['linear'],
+                                ['get', 'food_weight'],
+                                0.2, '#fee5d9',
+                                0.4, '#fcae91',
+                                0.6, '#fb6a4a',
+                                0.8, '#de2d26',
+                                1.0, '#a50f15'
+                            ],
+                            'fill-opacity': 0.7
+                        }
+                    });
+
+                    map.addLayer({
+                        id: 'weightedFarms-outline',
+                        type: 'line',
+                        source: 'weightedFarms',
+                        layout: { visibility: 'none' },
+                        paint: {
+                            'line-color': '#a50f15',
+                            'line-width': 0.5
+                        }
+                    });
+                } catch (e) {
+                    console.warn('Could not load weighted farm polygons:', e);
+                }
+
+                // Update statistics
+                updateStatistics();
+
+                // Add popups
+                addPopupHandlers();
+
+            } catch (error) {
+                console.error('Error loading data:', error);
+                alert('Error loading data. Make sure to run build_all.py first.');
+            } finally {
+                loading.classList.remove('show');
+                isInitialLoad = false;
+            }
+        });
+
+        // Toggle layer buttons
+        document.querySelectorAll('.toggle-layer').forEach(button => {
+            button.addEventListener('click', (e) => {
+                const layer = e.target.getAttribute('data-layer');
+                toggleLayer(layer, e.target);
+            });
+        });
+
+        function toggleLayer(layerName, button) {
+            layerVisibility[layerName] = !layerVisibility[layerName];
+            const visibility = layerVisibility[layerName] ? 'visible' : 'none';
+
+            if (layerName === 'boundary') {
+                map.setLayoutProperty('boundary-fill', 'visibility', visibility);
+                map.setLayoutProperty('boundary-line', 'visibility', visibility);
+            } else if (layerName === 'hospitals') {
+                map.setLayoutProperty('hospitals', 'visibility', visibility);
+            } else if (layerName === 'blockgroups') {
+                map.setLayoutProperty('blockgroups-fill', 'visibility', visibility);
+                map.setLayoutProperty('blockgroups-line', 'visibility', visibility);
+            } else if (layerName === 'population') {
+                map.setLayoutProperty('population', 'visibility', visibility);
+            } else if (layerName === 'cdl') {
+                map.setLayoutProperty('cdl', 'visibility', visibility);
+            } else if (layerName === 'blockgroupCdl') {
+                map.setLayoutProperty('blockgroupCdl', 'visibility', visibility);
+            } else if (layerName === 'cdlRasterBinary') {
+                if (map.getLayer('cdl-raster-binary-layer')) {
+                    map.setLayoutProperty('cdl-raster-binary-layer', 'visibility', visibility);
+                }
+            } else if (layerName === 'cdlRasterFull') {
+                if (map.getLayer('cdl-raster-full-layer')) {
+                    map.setLayoutProperty('cdl-raster-full-layer', 'visibility', visibility);
+                }
+            } else if (layerName === 'farms') {
+                map.setLayoutProperty('farms', 'visibility', visibility);
+                map.setLayoutProperty('farms-outline', 'visibility', visibility);
+            } else if (layerName === 'farmBuffer') {
+                if (map.getLayer('farmBuffer')) {
+                    map.setLayoutProperty('farmBuffer', 'visibility', visibility);
+                    map.setLayoutProperty('farmBuffer-outline', 'visibility', visibility);
+                }
+            } else if (layerName === 'farmPolygons') {
+                if (map.getLayer('farmPolygons')) {
+                    map.setLayoutProperty('farmPolygons', 'visibility', visibility);
+                    map.setLayoutProperty('farmPolygons-outline', 'visibility', visibility);
+                }
+            } else if (layerName === 'weightedFarms') {
+                if (map.getLayer('weightedFarms')) {
+                    map.setLayoutProperty('weightedFarms', 'visibility', visibility);
+                    map.setLayoutProperty('weightedFarms-outline', 'visibility', visibility);
+                }
+            }
+
+            if (layerVisibility[layerName]) {
+                button.classList.add('active');
+                button.textContent = 'Hide from Map';
+            } else {
+                button.classList.remove('active');
+                const defaultText = {
+                    'population': 'Show Population Density',
+                    'cdl': 'View Hex Analysis',
+                    'blockgroupCdl': 'View Block Group Analysis',
+                    'cdlRasterBinary': 'View Binary CDL (Human Food)',
+                    'cdlRasterFull': 'View Full CDL (All Crops)',
+                    'farms': 'View Hex Density',
+                    'farmPolygons': 'View Farm Polygons',
+                    'farmBuffer': 'View Buffer Analysis',
+                    'weightedFarms': 'View Farm Polygons',
+                    'default': 'Show on Map'
+                };
+                button.textContent = defaultText[layerName] || defaultText['default'];
+            }
+
+            // Update legend
+            updateLegend();
+        }
+
+        // Card reordering functions
+        function moveCardUp(cardIndex) {
+            const container = document.getElementById('datasetsContainer');
+            const cards = Array.from(container.querySelectorAll('.dataset-card'));
+
+            if (cardIndex > 0) {
+                const card = cards[cardIndex];
+                const prevCard = cards[cardIndex - 1];
+                container.insertBefore(card, prevCard);
+                updateCardIndices();
+            }
+        }
+
+        function moveCardDown(cardIndex) {
+            const container = document.getElementById('datasetsContainer');
+            const cards = Array.from(container.querySelectorAll('.dataset-card'));
+
+            if (cardIndex < cards.length - 1) {
+                const card = cards[cardIndex];
+                const nextCard = cards[cardIndex + 1];
+                container.insertBefore(nextCard, card);
+                updateCardIndices();
+            }
+        }
+
+        function updateCardIndices() {
+            const container = document.getElementById('datasetsContainer');
+            const cards = Array.from(container.querySelectorAll('.dataset-card'));
+
+            cards.forEach((card, index) => {
+                card.setAttribute('data-card-index', index);
+
+                // Update button states
+                const upBtn = card.querySelector('.card-reorder-btn:first-child');
+                const downBtn = card.querySelector('.card-reorder-btn:last-child');
+
+                if (upBtn) upBtn.disabled = (index === 0);
+                if (downBtn) downBtn.disabled = (index === cards.length - 1);
+
+                // Update onclick handlers with new index
+                if (upBtn) upBtn.setAttribute('onclick', `moveCardUp(${index})`);
+                if (downBtn) downBtn.setAttribute('onclick', `moveCardDown(${index})`);
+            });
+
+            // Update map layer order based on card order
+            updateMapLayerOrder();
+        }
+
+        // Map layer ordering based on visible layers and card order
+        function updateMapLayerOrder() {
+            if (!map.loaded()) return;
+
+            // Get card order from DOM
+            const container = document.getElementById('datasetsContainer');
+            const cards = Array.from(container.querySelectorAll('.dataset-card'));
+
+            // Map card indices to layer names based on which buttons they contain
+            const cardToLayers = [];
+            cards.forEach(card => {
+                const buttons = card.querySelectorAll('.toggle-layer');
+                const layers = Array.from(buttons).map(btn => btn.dataset.layer);
+                cardToLayers.push(layers);
+            });
+
+            // Flatten to get ordered list of all layers (top card = bottom layers)
+            const orderedLayers = cardToLayers.flat();
+
+            // Filter to only visible layers and reverse (bottom card should be on top)
+            const visibleOrderedLayers = orderedLayers
+                .filter(layerName => layerVisibility[layerName])
+                .reverse();
+
+            if (visibleOrderedLayers.length === 0) return;
+
+            // Move layers from bottom to top (reverse order for proper z-index)
+            visibleOrderedLayers.forEach(layerName => {
+                const mapLayerIds = getMapLayerIds(layerName);
+
+                // Move each map layer to the top
+                mapLayerIds.forEach(layerId => {
+                    if (map.getLayer(layerId)) {
+                        map.moveLayer(layerId);
+                    }
+                });
+            });
+        }
+
+        function getMapLayerIds(layerName) {
+            // Return the MapLibre layer IDs for a given logical layer name
+            const mapping = {
+                'boundary': ['boundary-fill', 'boundary-line'],
+                'hospitals': ['hospitals'],
+                'blockgroups': ['blockgroups-fill', 'blockgroups-line'],
+                'population': ['population'],
+                'cdl': ['cdl'],
+                'blockgroupCdl': ['blockgroupCdl'],
+                'cdlRasterBinary': ['cdl-raster-binary-layer'],
+                'cdlRasterFull': ['cdl-raster-full-layer'],
+                'farms': ['farms', 'farms-outline'],
+                'farmBuffer': ['farmBuffer', 'farmBuffer-outline'],
+                'farmPolygons': ['farmPolygons', 'farmPolygons-outline'],
+                'weightedFarms': ['weightedFarms', 'weightedFarms-outline']
+            };
+            return mapping[layerName] || [];
+        }
+
+        // Initialize card button states on page load
+        document.addEventListener('DOMContentLoaded', updateCardIndices);
+
+        function getBounds(geojson) {
+            let minLng = Infinity, minLat = Infinity;
+            let maxLng = -Infinity, maxLat = -Infinity;
+
+            function processCoords(coords) {
+                if (typeof coords[0] === 'number') {
+                    minLng = Math.min(minLng, coords[0]);
+                    maxLng = Math.max(maxLng, coords[0]);
+                    minLat = Math.min(minLat, coords[1]);
+                    maxLat = Math.max(maxLat, coords[1]);
+                } else {
+                    coords.forEach(processCoords);
+                }
+            }
+
+            geojson.features.forEach(feature => {
+                processCoords(feature.geometry.coordinates);
+            });
+
+            return [[minLng, minLat], [maxLng, maxLat]];
+        }
+
+        function zoomToLayer(layerName) {
+            const options = { padding: 40, duration: 700 };
+
+            if ((layerName === 'cdlRasterBinary' || layerName === 'cdlRasterFull') && loadedData.cdlBoundsLatLng) {
+                map.fitBounds(loadedData.cdlBoundsLatLng, options);
+                return;
+            }
+
+            const layerToData = {
+                boundary: 'boundary',
+                hospitals: 'hospitals',
+                blockgroups: 'blockgroups',
+                population: 'blockgroups',
+                cdl: 'farmScore',
+                blockgroupCdl: 'blockgroupFarmScore',
+                farms: 'farmScore',
+                farmPolygons: 'farmFeatures',
+                farmBuffer: 'blockgroupBufferFarm'
+            };
+
+            const dataKey = layerToData[layerName];
+            if (dataKey && loadedData[dataKey]) {
+                const bounds = getBounds(loadedData[dataKey]);
+                map.fitBounds(bounds, options);
+            }
+        }
+
+        function updateStatistics() {
+            if (loadedData.hospitals) {
+                document.getElementById('stat-hospitals').textContent =
+                    loadedData.hospitals.features.length.toLocaleString();
+            }
+
+            if (loadedData.blockgroups) {
+                const bgFeatures = loadedData.blockgroups.features;
+                document.getElementById('stat-blockgroups').textContent =
+                    bgFeatures.length.toLocaleString();
+
+                const totalPop = bgFeatures.reduce((sum, f) => sum + (f.properties.pop || 0), 0);
+                document.getElementById('stat-population').textContent =
+                    totalPop.toLocaleString();
+            }
+
+            if (loadedData.farmScore) {
+                document.getElementById('stat-hexagons').textContent =
+                    loadedData.farmScore.features.length.toLocaleString() + ' (H3)';
+            }
+
+            if (loadedData.blockgroupFarmScore) {
+                const bgCount = loadedData.blockgroupFarmScore.features.length.toLocaleString();
+                const current = document.getElementById('stat-hexagons').textContent;
+                document.getElementById('stat-hexagons').textContent = current + ' / ' + bgCount + ' (BG)';
+            }
+        }
+
+        function addPopupHandlers() {
+            // Hospital popup
+            const hospitalPopup = new maplibregl.Popup({
+                closeButton: false,
+                closeOnClick: false,
+                maxWidth: 'none',
+                offset: [0, -15],
+                anchor: 'bottom'
+            });
+
+            map.on('mouseenter', 'hospitals', (e) => {
+                map.getCanvas().style.cursor = 'pointer';
+                const props = e.features[0].properties;
+                hospitalPopup
+                    .setLngLat(e.lngLat)
+                    .setHTML(`
+                        <div style="padding: 5px;">
+                            <strong>${props.name || 'Hospital'}</strong><br>
+                            <small>Type: ${props.type || 'N/A'}</small>
+                        </div>
+                    `)
+                    .addTo(map);
+            });
+
+            map.on('mouseleave', 'hospitals', () => {
+                map.getCanvas().style.cursor = '';
+                hospitalPopup.remove();
+            });
+
+            // Block group popup
+            const bgPopup = new maplibregl.Popup({
+                closeButton: false,
+                closeOnClick: false,
+                maxWidth: 'none',
+                offset: [0, -15],
+                anchor: 'bottom'
+            });
+
+            map.on('mouseenter', 'population', (e) => {
+                map.getCanvas().style.cursor = 'pointer';
+                const props = e.features[0].properties;
+                bgPopup
+                    .setLngLat(e.lngLat)
+                    .setHTML(`
+                        <div style="padding: 5px;">
+                            <strong>Block Group</strong><br>
+                            Population: ${(props.pop || 0).toLocaleString()}<br>
+                            Density: ${(props.pop_density || 0).toFixed(1)} per km²<br>
+                            Area: ${(props.area_km2 || 0).toFixed(2)} km²
+                        </div>
+                    `)
+                    .addTo(map);
+            });
+
+            map.on('mouseleave', 'population', () => {
+                map.getCanvas().style.cursor = '';
+                bgPopup.remove();
+            });
+
+            // CDL popup
+            const cdlPopup = new maplibregl.Popup({
+                closeButton: false,
+                closeOnClick: false,
+                maxWidth: 'none',
+                offset: [0, -15],
+                anchor: 'bottom'
+            });
+
+            map.on('mouseenter', 'cdl', (e) => {
+                map.getCanvas().style.cursor = 'pointer';
+                const props = e.features[0].properties;
+                cdlPopup
+                    .setLngLat(e.lngLat)
+                    .setHTML(`
+                        <div style="padding: 5px;">
+                            <strong>CDL Analysis</strong><br>
+                            Ag Crop Area: ${((props.AgCropAreaFrac || 0) * 100).toFixed(1)}%<br>
+                            Human Food Fraction: ${((props.HumanFoodFrac || 0) * 100).toFixed(1)}%<br>
+                            <small style="color: #666;">Derived from USDA CDL raster</small>
+                        </div>
+                    `)
+                    .addTo(map);
+            });
+
+            map.on('mouseleave', 'cdl', () => {
+                map.getCanvas().style.cursor = '';
+                cdlPopup.remove();
+            });
+
+            // Farm features popup
+            const farmPopup = new maplibregl.Popup({
+                closeButton: false,
+                closeOnClick: false,
+                maxWidth: 'none',
+                offset: [0, -15],
+                anchor: 'bottom'
+            });
+
+            map.on('mouseenter', 'farms', (e) => {
+                map.getCanvas().style.cursor = 'pointer';
+                const props = e.features[0].properties;
+                farmPopup
+                    .setLngLat(e.lngLat)
+                    .setHTML(`
+                        <div style="padding: 5px;">
+                            <strong>Farm Features</strong><br>
+                            Farm Density: ${(props.FarmFeatureDensity || 0).toFixed(3)}<br>
+                            Organic Presence: ${(props.OrganicPresence || 0).toFixed(3)}<br>
+                            <small style="color: #666;">From OpenStreetMap</small>
+                        </div>
+                    `)
+                    .addTo(map);
+            });
+
+            map.on('mouseleave', 'farms', () => {
+                map.getCanvas().style.cursor = '';
+                farmPopup.remove();
+            });
+
+            // Block group CDL popup
+            const bgCdlPopup = new maplibregl.Popup({
+                closeButton: false,
+                closeOnClick: false,
+                maxWidth: 'none',
+                offset: [0, -15],
+                anchor: 'bottom'
+            });
+
+            map.on('mouseenter', 'blockgroupCdl', (e) => {
+                map.getCanvas().style.cursor = 'pointer';
+                const props = e.features[0].properties;
+                bgCdlPopup
+                    .setLngLat(e.lngLat)
+                    .setHTML(`
+                        <div style="padding: 5px;">
+                            <strong>Block Group CDL</strong><br>
+                            Ag Crop Area: ${((props.AgCropAreaFrac || 0) * 100).toFixed(1)}%<br>
+                            Human Food Fraction: ${((props.HumanFoodFrac || 0) * 100).toFixed(1)}%<br>
+                            Population: ${(props.pop || 0).toLocaleString()}<br>
+                            <small style="color: #666;">Block group-based analysis</small>
+                        </div>
+                    `)
+                    .addTo(map);
+            });
+
+            map.on('mouseleave', 'blockgroupCdl', () => {
+                map.getCanvas().style.cursor = '';
+                bgCdlPopup.remove();
+            });
+
+            // Farm buffer popup
+            const farmBufferPopup = new maplibregl.Popup({
+                closeButton: false,
+                closeOnClick: false,
+                maxWidth: 'none',
+                offset: [0, -15],
+                anchor: 'bottom'
+            });
+
+            map.on('mouseenter', 'farmBuffer', (e) => {
+                map.getCanvas().style.cursor = 'pointer';
+                const props = e.features[0].properties;
+                farmBufferPopup
+                    .setLngLat(e.lngLat)
+                    .setHTML(`
+                        <div style="padding: 5px;">
+                            <strong>Farm Buffer Analysis</strong><br>
+                            Farm Area (5km): ${(props.buffer_farm_area_km2 || 0).toFixed(2)} km²<br>
+                            Farm Density: ${((props.buffer_farm_density || 0) * 100).toFixed(1)}%<br>
+                            Accessibility Score: ${(props.farm_accessibility || 0).toFixed(1)}/100<br>
+                            Population: ${(props.pop || 0).toLocaleString()}<br>
+                            <small style="color: #666;">5km buffer from centroid</small>
+                        </div>
+                    `)
+                    .addTo(map);
+            });
+
+            map.on('mouseleave', 'farmBuffer', () => {
+                map.getCanvas().style.cursor = '';
+                farmBufferPopup.remove();
+            });
+
+            // Weighted farms popup
+            const weightedFarmsPopup = new maplibregl.Popup({
+                closeButton: false,
+                closeOnClick: false,
+                maxWidth: 'none',
+                offset: [0, -15],
+                anchor: 'bottom'
+            });
+
+            map.on('mouseenter', 'weightedFarms', (e) => {
+                map.getCanvas().style.cursor = 'pointer';
+                const props = e.features[0].properties;
+                const areaHa = (props.area_m2 || 0) / 10000;
+                weightedFarmsPopup
+                    .setLngLat(e.lngLat)
+                    .setHTML(`
+                        <div style="padding: 5px;">
+                            <strong>Weighted Farm Polygon</strong><br>
+                            Food Weight: ${(props.food_weight || 0).toFixed(2)}<br>
+                            Source: ${props.source || 'N/A'}<br>
+                            Area: ${areaHa.toFixed(2)} ha<br>
+                            <small style="color: #666;">CDL-derived + OSM merged</small>
+                        </div>
+                    `)
+                    .addTo(map);
+            });
+
+            map.on('mouseleave', 'weightedFarms', () => {
+                map.getCanvas().style.cursor = '';
+                weightedFarmsPopup.remove();
+            });
+        }
+
+        // Legend system
+        function updateLegend() {
+            const legend = document.getElementById('legend');
+            const activeLayers = Object.keys(layerVisibility).filter(k => layerVisibility[k]);
+
+            if (activeLayers.length === 0) {
+                legend.style.display = 'none';
+                return;
+            }
+
+            const legends = {
+                population: {
+                    title: 'Population Density (per km²)',
+                    items: [
+                        { color: '#feedde', label: '<100' },
+                        { color: '#fdd0a2', label: '100-500' },
+                        { color: '#fdae6b', label: '500-1,000' },
+                        { color: '#fd8d3c', label: '1,000-2,000' },
+                        { color: '#e6550d', label: '2,000-5,000' },
+                        { color: '#a63603', label: '>5,000' }
+                    ]
+                },
+                cdl: {
+                    title: 'Agricultural Crop Area %',
+                    items: [
+                        { color: '#f7f7f7', label: '0%' },
+                        { color: '#d9f0a3', label: '10%' },
+                        { color: '#addd8e', label: '30%' },
+                        { color: '#78c679', label: '50%' },
+                        { color: '#31a354', label: '70%' },
+                        { color: '#006837', label: '90%' }
+                    ]
+                },
+                blockgroupCdl: {
+                    title: 'Agricultural Crop Area %',
+                    items: [
+                        { color: '#f7f7f7', label: '0%' },
+                        { color: '#d9f0a3', label: '10%' },
+                        { color: '#addd8e', label: '30%' },
+                        { color: '#78c679', label: '50%' },
+                        { color: '#31a354', label: '70%' },
+                        { color: '#006837', label: '90%' }
+                    ]
+                },
+                farms: {
+                    title: 'Farm Feature Density',
+                    items: [
+                        { color: '#feedde', label: '<0.1' },
+                        { color: '#fdd0a2', label: '0.1-0.3' },
+                        { color: '#fdae6b', label: '0.3-0.5' },
+                        { color: '#fd8d3c', label: '0.5-0.7' },
+                        { color: '#e6550d', label: '0.7-0.9' },
+                        { color: '#a63603', label: '>0.9' }
+                    ]
+                },
+                farmBuffer: {
+                    title: 'Farm Accessibility Score',
+                    items: [
+                        { color: '#fff5eb', label: '0-20' },
+                        { color: '#fee6ce', label: '20-40' },
+                        { color: '#fdd0a2', label: '40-60' },
+                        { color: '#fd8d3c', label: '60-80' },
+                        { color: '#e6550d', label: '80-100' }
+                    ]
+                },
+                farmPolygons: {
+                    title: 'OSM Farm Features',
+                    items: [
+                        { color: '#d62728', label: 'Farmland' }
+                    ]
+                },
+                cdlRasterBinary: {
+                    title: 'Human Food Crops (Binary)',
+                    items: [
+                        { color: '#f0f0f0', label: 'Non-food / no data' },
+                        { color: '#26a65b', label: 'Human food crops' }
+                    ]
+                },
+                cdlRasterFull: {
+                    title: 'CDL Crop Types (palette)',
+                    items: [
+                        { color: '#ffff00', label: 'Corn' },
+                        { color: '#008000', label: 'Soybeans' },
+                        { color: '#aa0000', label: 'Cranberries' },
+                        { color: '#3182bd', label: 'Blueberries' },
+                        { color: '#6b8e23', label: 'Forest' },
+                        { color: '#777777', label: 'Developed' }
+                    ]
+                },
+                hospitals: {
+                    title: 'Hospitals',
+                    items: [
+                        { color: '#e74c3c', label: 'Hospital location', shape: 'circle' }
+                    ]
+                },
+                weightedFarms: {
+                    title: 'Food Weight (CDL + OSM)',
+                    items: [
+                        { color: '#fee5d9', label: '0.2 - Low' },
+                        { color: '#fcae91', label: '0.4' },
+                        { color: '#fb6a4a', label: '0.6 - Medium' },
+                        { color: '#de2d26', label: '0.8' },
+                        { color: '#a50f15', label: '1.0 - High' }
+                    ]
+                }
+            };
+
+            let html = '';
+            activeLayers.forEach(layerName => {
+                if (legends[layerName]) {
+                    const legendData = legends[layerName];
+                    html += `<h4>${legendData.title}</h4>`;
+                    legendData.items.forEach(item => {
+                        if (item.shape === 'circle') {
+                            html += `
+                                <div class="legend-item">
+                                    <div style="width: 20px; height: 20px; margin-right: 8px;">
+                                        <div style="width: 10px; height: 10px; background: ${item.color}; border-radius: 50%; margin: 5px auto;"></div>
+                                    </div>
+                                    <span>${item.label}</span>
+                                </div>
+                            `;
+                        } else {
+                            html += `
+                                <div class="legend-item">
+                                    <div class="legend-color" style="background: ${item.color};"></div>
+                                    <span>${item.label}</span>
+                                </div>
+                            `;
+                        }
+                    });
+                }
+            });
+
+            legend.innerHTML = html;
+            legend.style.display = html ? 'block' : 'none';
+        }
+    </script>
+</body>
+</html>

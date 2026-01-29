@@ -1,0 +1,54 @@
+{
+  "states": [
+    {
+      "fips": "09",
+      "name": "connecticut",
+      "display_name": "Connecticut"
+    },
+    {
+      "fips": "10",
+      "name": "delaware",
+      "display_name": "Delaware"
+    },
+    {
+      "fips": "24",
+      "name": "maryland",
+      "display_name": "Maryland"
+    },
+    {
+      "fips": "25",
+      "name": "massachusetts",
+      "display_name": "Massachusetts"
+    },
+    {
+      "fips": "33",
+      "name": "new_hampshire",
+      "display_name": "New Hampshire"
+    },
+    {
+      "fips": "36",
+      "name": "new_york",
+      "display_name": "New York"
+    },
+    {
+      "fips": "39",
+      "name": "ohio",
+      "display_name": "Ohio"
+    },
+    {
+      "fips": "42",
+      "name": "pennsylvania",
+      "display_name": "Pennsylvania"
+    },
+    {
+      "fips": "50",
+      "name": "vermont",
+      "display_name": "Vermont"
+    },
+    {
+      "fips": "54",
+      "name": "west_virginia",
+      "display_name": "West Virginia"
+    }
+  ]
+}

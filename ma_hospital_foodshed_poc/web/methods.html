@@ -1,0 +1,1063 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Hospital Farmshed Analysis - Methods</title>
+
+  <!-- MathJax for equations -->
+  <script src="https://polyfill.io/v3/polyfill.min.js?features=es6"></script>
+  <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      line-height: 1.6;
+      color: #333;
+      background: #f5f5f5;
+    }
+
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 20px;
+      background: white;
+      min-height: 100vh;
+    }
+
+    header {
+      border-bottom: 3px solid #2c3e50;
+      padding-bottom: 20px;
+      margin-bottom: 30px;
+    }
+
+    h1 {
+      color: #2c3e50;
+      font-size: 2.5em;
+      margin-bottom: 10px;
+    }
+
+    .subtitle {
+      color: #7f8c8d;
+      font-size: 1.1em;
+    }
+
+    .nav-links {
+      margin: 20px 0;
+    }
+
+    .nav-links a {
+      color: #3498db;
+      text-decoration: none;
+      margin-right: 20px;
+      font-weight: 500;
+    }
+
+    .nav-links a:hover {
+      text-decoration: underline;
+    }
+
+    h2 {
+      color: #2c3e50;
+      font-size: 1.8em;
+      margin-top: 40px;
+      margin-bottom: 15px;
+      border-bottom: 2px solid #ecf0f1;
+      padding-bottom: 10px;
+    }
+
+    h3 {
+      color: #34495e;
+      font-size: 1.3em;
+      margin-top: 25px;
+      margin-bottom: 10px;
+    }
+
+    h4 {
+      color: #555;
+      font-size: 1.1em;
+      margin-top: 20px;
+      margin-bottom: 8px;
+    }
+
+    p {
+      margin-bottom: 15px;
+      text-align: justify;
+    }
+
+    ul, ol {
+      margin-left: 30px;
+      margin-bottom: 15px;
+    }
+
+    li {
+      margin-bottom: 8px;
+    }
+
+    .equation-block {
+      background: #f8f9fa;
+      border-left: 4px solid #3498db;
+      padding: 20px;
+      margin: 20px 0;
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 20px 0;
+      background: white;
+    }
+
+    th, td {
+      border: 1px solid #ddd;
+      padding: 12px;
+      text-align: left;
+    }
+
+    th {
+      background: #2c3e50;
+      color: white;
+      font-weight: 600;
+    }
+
+    tr:nth-child(even) {
+      background: #f8f9fa;
+    }
+
+    .note {
+      background: #fff3cd;
+      border-left: 4px solid #ffc107;
+      padding: 15px;
+      margin: 20px 0;
+    }
+
+    .important {
+      background: #d4edda;
+      border-left: 4px solid #28a745;
+      padding: 15px;
+      margin: 20px 0;
+    }
+
+    .warning {
+      background: #f8d7da;
+      border-left: 4px solid #dc3545;
+      padding: 15px;
+      margin: 20px 0;
+    }
+
+    .exploratory {
+      background: #e7f3ff;
+      border-left: 4px solid #0066cc;
+      padding: 15px;
+      margin: 20px 0;
+    }
+
+    code {
+      background: #f4f4f4;
+      padding: 2px 6px;
+      border-radius: 3px;
+      font-family: 'Courier New', monospace;
+      font-size: 0.9em;
+    }
+
+    .data-source {
+      background: #e7f3ff;
+      padding: 15px;
+      margin: 10px 0;
+      border-radius: 4px;
+    }
+
+    /* Site Header */
+    #site-header {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      background: linear-gradient(135deg, #2c3e50 0%, #34495e 100%);
+      color: white;
+      z-index: 1000;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+    }
+
+    .header-container {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      max-width: 100%;
+      padding: 12px 24px;
+    }
+
+    .site-branding {
+      flex: 1;
+    }
+
+    .site-title {
+      margin: 0;
+      font-size: 24px;
+      font-weight: 600;
+      color: white;
+      letter-spacing: -0.5px;
+    }
+
+    .site-tagline {
+      margin: 2px 0 0 0;
+      font-size: 12px;
+      color: #bdc3c7;
+      font-weight: 400;
+    }
+
+    .site-nav {
+      display: flex;
+      gap: 8px;
+    }
+
+    .nav-link {
+      color: white;
+      text-decoration: none;
+      padding: 8px 16px;
+      border-radius: 4px;
+      font-size: 14px;
+      font-weight: 500;
+      transition: background-color 0.2s ease;
+    }
+
+    .nav-link:hover {
+      background-color: rgba(255, 255, 255, 0.1);
+    }
+
+    .nav-link.active {
+      background-color: rgba(255, 255, 255, 0.15);
+      font-weight: 600;
+    }
+
+    .workflow-image {
+      width: 100%;
+      max-width: 800px;
+      margin: 30px auto;
+      display: block;
+      border: 2px solid #ddd;
+      border-radius: 8px;
+      box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+    }
+
+    .dimension-box {
+      background: #f8f9fa;
+      border-left: 4px solid #3498db;
+      padding: 20px;
+      margin: 20px 0;
+      border-radius: 4px;
+    }
+
+    .dimension-box.scale {
+      border-left-color: #08519c;
+    }
+
+    .dimension-box.diversity {
+      border-left-color: #d7301f;
+    }
+
+    .dimension-box.quality {
+      border-left-color: #238b45;
+    }
+
+    .dimension-box.accessibility {
+      border-left-color: #6a51a3;
+    }
+
+    .crop-list {
+      column-count: 3;
+      column-gap: 20px;
+      margin: 15px 0;
+    }
+
+    .crop-list li {
+      break-inside: avoid;
+      margin-bottom: 4px;
+    }
+
+    @media (max-width: 768px) {
+      .crop-list {
+        column-count: 2;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header id="site-header">
+    <div class="header-container">
+      <div class="site-branding">
+        <h1 class="site-title">Hospital Farmshed</h1>
+        <p class="site-tagline">U.S. Local Food Sourcing Analysis</p>
+      </div>
+      <nav class="site-nav">
+        <a href="index.html" class="nav-link">Map</a>
+        <a href="methods.html" class="nav-link active">Methods</a>
+        <a href="https://tyreespatial.com" target="_blank" class="nav-link">About TyreeSpatial</a>
+      </nav>
+    </div>
+  </header>
+  <div class="container">
+    <header style="margin-top: 70px;">
+      <h1>Hospital Farmshed Analysis</h1>
+      <p class="subtitle">Comprehensive Methodology Documentation v2.0</p>
+      <div class="nav-links">
+        <a href="index.html">← Back to Visualization</a>
+      </div>
+    </header>
+
+    <section id="purpose">
+      <h2>1. Project Purpose and Motivation</h2>
+
+      <p>
+        The goal of this project is to create a <strong>national farmshed map</strong> that identifies areas with the highest potential for locally sourcing food. While the current application focuses on hospitals as anchor institutions, the underlying methodology produces a generalizable assessment of local food system strength that could serve commercial, institutional, or individual use cases.
+      </p>
+
+      <h3>1.1 The Core Question</h3>
+      <p>
+        This analysis attempts to answer: <strong>"Which areas have the highest potential for locally sourcing their food?"</strong> It does not attempt to determine whether local sourcing is actually <em>possible</em> in any given area—that would require detailed supply-and-demand modeling, economic feasibility analysis, and infrastructure assessment. Instead, this methodology identifies areas where the conditions are <em>most favorable</em> relative to other areas, based on four measurable dimensions of agricultural capacity.
+      </p>
+
+      <h3>1.2 The Unit of Analysis: Census Block Groups</h3>
+      <p>
+        All metrics are computed at the <strong>Census block group</strong> level—the smallest geographic unit for which the Census Bureau publishes sample data. Block groups typically contain between 600 and 3,000 people, though sizes vary significantly:
+      </p>
+      <ul>
+        <li><strong>Urban block groups</strong>: Often less than 0.5 km² (0.2 mi²), densely populated</li>
+        <li><strong>Suburban block groups</strong>: Typically 1-10 km² (0.4-4 mi²)</li>
+        <li><strong>Rural block groups</strong>: Can exceed 100 km² (40 mi²), especially in Western states</li>
+      </ul>
+      <p>
+        Because block groups vary so much in size, and because food accessibility realistically extends beyond any single block group's boundaries, all metrics incorporate a <strong>neighborhood-aware calculation</strong>. For each block group, we calculate its own metric value and add a weighted contribution (50%) from neighboring block groups within an 8 km (5 mile) buffer. This captures the reality that farms, markets, and distribution infrastructure in adjacent areas contribute to a location's food access.
+      </p>
+
+      <h3>1.3 Agricultural Variability Across the United States</h3>
+      <p>
+        Agricultural land use varies dramatically across states. According to USDA data, 39% of U.S. land area is used by farms, totaling 876 million acres—but this national average masks enormous regional variation:
+      </p>
+
+      <img src="State_farm_use.png" alt="Share of State's Land Area Used by Farms" class="workflow-image" style="max-width: 700px;">
+
+      <p>
+        The Midwest and Great Plains states have the highest agricultural land use:
+      </p>
+      <ul>
+        <li><strong>Nebraska (90%)</strong>, South Dakota (87%), North Dakota (87%), Kansas (86%), Iowa (84%)</li>
+        <li>These states are dominated by field corn, soybeans, and wheat—primarily feed and commodity crops</li>
+      </ul>
+      <p>
+        In contrast, the Northeast states this analysis currently covers have much lower agricultural intensity:
+      </p>
+      <ul>
+        <li><strong>Vermont (20%)</strong>, Massachusetts (9%), New Hampshire (7%), Maine (6%)</li>
+        <li>New York (22%), Pennsylvania (25%), New Jersey (15%), Connecticut (12%), Rhode Island (9%)</li>
+      </ul>
+      <p>
+        This variation is critical for interpreting farmshed scores. A "high" score in Massachusetts reflects strong local food potential <em>relative to that state's agricultural context</em>, but the absolute agricultural capacity is much lower than a "medium" score in Iowa. This is why the methodology provides both <strong>state-level normalization</strong> (relative ranking within state) and <strong>national-level normalization</strong> (absolute comparison across states).
+      </p>
+
+      <div class="exploratory">
+        <strong>Exploratory Note:</strong> This methodology is still evolving. The interpretations presented here represent a best attempt at making sense of complex, multi-dimensional data. The logic may not be perfect, but it provides a framework for understanding local food system potential that can be refined with additional research and validation.
+      </div>
+    </section>
+
+    <section id="four-dimensions">
+      <h2>2. The Four Farmshed Dimensions</h2>
+
+      <p>
+        The farmshed score combines four dimensions that capture different aspects of local food system strength:
+      </p>
+
+      <div class="important">
+        <strong>Four Farmshed Dimensions:</strong>
+        <ul>
+          <li><strong>Scale (30% weight):</strong> Total acreage of human food cropland—a proxy for agricultural production capacity</li>
+          <li><strong>Diversity (30% weight):</strong> Variety of food products available—important for nutritional completeness and menu planning</li>
+          <li><strong>Quality (20% weight):</strong> Density of organic and regenerative farms—alignment with sustainability goals</li>
+          <li><strong>Accessibility (20% weight):</strong> Density of CSAs and farmers markets—existing distribution infrastructure</li>
+        </ul>
+      </div>
+
+      <h3>2.1 Scale: Measuring Agricultural Production Capacity</h3>
+      <div class="dimension-box scale">
+        <p>
+          Using the <strong>USDA Cropland Data Layer (CDL)</strong>, a national land cover dataset updated annually at 30-meter resolution, we capture the scale of agriculture in each area. The CDL classifies approximately 250 crop and land cover types across the continental United States.
+        </p>
+        <p>
+          The CDL is first filtered to include only crops primarily grown for <strong>direct human consumption</strong>—excluding field corn (95% goes to animal feed and ethanol), soybeans (primarily oil and feed), cotton, hay, and pasture. The remaining raster is then vectorized to calculate total acreage of human food cropland.
+        </p>
+        <p>
+          This metric is supplemented by <strong>OpenStreetMap (OSM) farm polygons</strong> tagged as farmland, orchards, or vineyards, capturing community-mapped agricultural areas that may be missing from the satellite-derived CDL.
+        </p>
+        <p>
+          <strong>Why it matters:</strong> Scale serves as a proxy for current agricultural production in an area. Without sufficient productive capacity, local food sourcing cannot occur at institutional scale. The density of farmland reflects the agricultural heritage and current land use patterns of a region.
+        </p>
+      </div>
+
+      <h4>Human Food Crops Included (76 crop codes):</h4>
+      <p>The following CDL crop categories are classified as human food crops:</p>
+
+      <p><strong>Vegetables:</strong> Dry Beans, Potatoes, Sweet Potatoes, Mixed Vegetables & Fruits, Watermelons, Onions, Cucumbers, Peas, Tomatoes, Caneberries, Herbs, Carrots, Asparagus, Garlic, Cantaloupes, Honeydew Melons, Broccoli, Peppers, Greens, Strawberries, Squash, Lettuce, Pumpkins, Cabbage, Cauliflower, Celery, Radishes, Turnips, Eggplants, Gourds</p>
+
+      <p><strong>Fruits & Nuts:</strong> Cherries, Peaches, Apples, Grapes, Other Tree Crops, Citrus, Pecans, Almonds, Walnuts, Pears, Pistachios, Prunes, Olives, Oranges, Avocados, Nectarines, Plums, Apricots, Blueberries, Cranberries</p>
+
+      <p><strong>Grains for Human Consumption:</strong> Rice, Barley, Durum Wheat, Spring Wheat, Winter Wheat, Rye, Oats, Millet, Buckwheat, Quinoa, Amaranth</p>
+
+      <p><strong>Legumes:</strong> Peanuts, Chickpeas, Lentils</p>
+
+      <p><strong>Specialty:</strong> Sweet Corn, Mint, Hops, Aquaculture</p>
+
+      <p><strong>Excluded (primarily feed/industrial):</strong> Field Corn, Soybeans, Sorghum, Alfalfa, Hay, Cotton, Sugarbeets, Tobacco, Christmas Trees, and all pasture/fallow/developed land cover classes.</p>
+
+      <h3>2.2 Diversity: Measuring Product Variety</h3>
+      <div class="dimension-box diversity">
+        <p>
+          Diversity counts the number of <strong>unique food products</strong> available from farms in each area. This combines product lists from farm point data (LocalHarvest, Rodale Institute, regenerative farm databases) with crop types identified from CDL polygons.
+        </p>
+        <p>
+          Products are deduplicated so that "tomatoes" from three different farms counts as one unique product. This measures the <em>variety</em> of what's available, not the <em>quantity</em>.
+        </p>
+        <p>
+          <strong>Why it matters:</strong> A diverse local food system can support varied institutional menus and nutritional needs. An area with only apple orchards scores lower on diversity than an area with vegetables, fruits, grains, and dairy—even if total acreage is similar.
+        </p>
+      </div>
+
+      <h3>2.3 Quality: Measuring Sustainable Production Practices</h3>
+      <div class="dimension-box quality">
+        <p>
+          Quality measures the density of farms using <strong>certified organic</strong> or <strong>regenerative agricultural practices</strong>. Data sources include the USDA Organic Integrity Database, Rodale Institute's organic farm database, and self-reported regenerative farms.
+        </p>
+        <p>
+          This uses <strong>point-counting methodology</strong>: each organic or regenerative operation is counted equally regardless of size. A 1-acre organic farm counts the same as a 100-acre operation. This reflects the value of sustainable practices at any scale for local food access and environmental goals.
+        </p>
+        <p>
+          <strong>Why it matters:</strong> Hospitals and institutions increasingly have sustainability mandates. The presence of certified organic and regenerative farms indicates a local food system aligned with health and environmental missions.
+        </p>
+      </div>
+
+      <h3>2.4 Accessibility: Measuring Distribution Infrastructure</h3>
+      <div class="dimension-box accessibility">
+        <p>
+          Accessibility counts <strong>CSA (Community Supported Agriculture) operations</strong> and <strong>farmers markets</strong>—direct-to-consumer distribution channels that make local food accessible to institutions and individuals.
+        </p>
+        <p>
+          Operations offering both CSA and market sales are deduplicated (counted once). This measures the <em>density of distribution points</em>, not production capacity.
+        </p>
+        <p>
+          <strong>Why it matters:</strong> A farm can be organic but not offer CSA or market sales. Accessibility captures the <em>distribution infrastructure</em> that connects producers to consumers. Without existing distribution channels, local food sourcing requires building new supply chains.
+        </p>
+      </div>
+    </section>
+
+    <section id="methodology">
+      <h2>3. Technical Methodology</h2>
+
+      <h3>3.1 Neighbor-Aware Scoring</h3>
+      <p>
+        Because food accessibility extends beyond block group boundaries, each metric incorporates neighboring areas. For each block group <em>i</em>:
+      </p>
+
+      <div class="equation-block">
+        <h4>Neighbor-Aware Value Calculation</h4>
+        \[
+        \text{Metric}_i^{\text{neighbor}} = \text{Metric}_i^{\text{focal}} + 0.5 \times \text{Mean}(\text{Neighbor Metrics})
+        \]
+        <p>Where neighbors are all block groups whose centroids fall within an <strong>8 km (5 mile) buffer</strong> around block group <em>i</em>'s centroid.</p>
+        <p><strong>Interpretation:</strong> Each block group's score is 100% of its own value plus 50% of the average value from surrounding areas. This acknowledges that nearby agricultural resources contribute to local food access.</p>
+      </div>
+
+      <h3>3.2 Normalization Approaches</h3>
+
+      <h4>State-Level Normalization (Relative)</h4>
+      <p>
+        State-normalized scores rank block groups <strong>within their own state</strong>. A score of 75 means "better than 75% of block groups in this state."
+      </p>
+      <div class="equation-block">
+        <h4>Scale, Quality, Accessibility (Percentile-Based)</h4>
+        \[
+        \text{Score}_{\text{state}} = \text{PercentileRank}(\text{raw value}) \times 100
+        \]
+
+        <h4>Diversity (Log-Scaled)</h4>
+        \[
+        \text{Score}_{\text{state}} = \frac{\ln(1 + \text{raw value})}{\ln(1 + \text{max}_{\text{state}})} \times 100
+        \]
+        <p>Log scaling is used for diversity because product counts follow a power-law distribution (few block groups have >50 products).</p>
+      </div>
+
+      <div class="exploratory">
+        <strong>What State Normalization Tells You:</strong> State-normalized scores identify <em>where within a state</em> local food sourcing potential is highest. They do <strong>not</strong> assume that local sourcing is actually possible—only that some areas are relatively better positioned than others. A score of 90 in Vermont means that area is in the top 10% of Vermont, but says nothing about whether its absolute agricultural capacity is sufficient for institutional food sourcing.
+      </div>
+
+      <h4>National-Level Normalization (Absolute)</h4>
+      <p>
+        National-normalized scores use <strong>fixed caps</strong> derived from analysis across all processed states. These caps represent the 95th percentile of maximum values observed:
+      </p>
+
+      <table>
+        <thead>
+          <tr>
+            <th>Dimension</th>
+            <th>National Cap</th>
+            <th>Unit</th>
+            <th>Interpretation</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Scale</td>
+            <td>2,347.63</td>
+            <td>acres</td>
+            <td>Score of 100 = 2,348+ acres human food crops in buffer</td>
+          </tr>
+          <tr>
+            <td>Diversity</td>
+            <td>109.53</td>
+            <td>products</td>
+            <td>Score of 100 = 110+ unique products in buffer</td>
+          </tr>
+          <tr>
+            <td>Quality</td>
+            <td>5.83</td>
+            <td>farms/km²</td>
+            <td>Score of 100 = 5.83+ organic/regen farms per km²</td>
+          </tr>
+          <tr>
+            <td>Accessibility</td>
+            <td>8.89</td>
+            <td>points/km²</td>
+            <td>Score of 100 = 8.89+ CSA/market points per km²</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div class="equation-block">
+        <h4>National Normalization Formula</h4>
+        \[
+        \text{Score}_{\text{national}} = \min\left(\frac{\text{raw value}}{\text{cap}} \times 100, \; 100\right)
+        \]
+        <p>Values exceeding the cap are clipped to 100.</p>
+      </div>
+
+      <div class="exploratory">
+        <strong>What National Normalization Tells You:</strong> National-normalized scores enable cross-state comparison by assuming that <em>somewhere in the United States, it is possible to source food locally</em>. The highest-scoring areas (those reaching or exceeding the 95th percentile caps) are assumed to have sufficient capacity for local sourcing. Lower scores indicate proportionally less capacity relative to these benchmarks.
+        <br><br>
+        <strong>Key Assumption:</strong> This approach assumes the caps represent "achievable" levels of local food capacity. This is a strong assumption—it implies that a score of 50 represents half the capacity of the most agriculturally productive areas. Whether this linear interpretation is meaningful for actual food sourcing feasibility is an open question.
+      </div>
+
+      <h3>3.3 Population Adjustment</h3>
+      <p>
+        Raw agricultural metrics don't account for demand. An area with high farm density but very high population may have less per-capita access than a rural area with moderate farms but few people. The population adjustment creates a ratio of "farm capacity to population demand."
+      </p>
+
+      <div class="equation-block">
+        <h4>Step 1: Normalize Population Density</h4>
+        \[
+        \text{pop\_norm} = \text{clip}\left(\frac{\log_{10}(\text{pop\_density}+1)}{4.5}, \; 0, \; 1\right)
+        \]
+        <p>Using log₁₀ with divisor 4.5 means population densities of approximately <strong>31,600 people/km²</strong> max out the scale at 1.0. This accommodates dense urban cores (Manhattan: ~27,000/km²) while still differentiating suburban and rural areas.</p>
+
+        <h4>Step 2: Compute Farm-to-Population Ratio</h4>
+        \[
+        \text{farm\_norm} = \frac{\text{Base Farmshed Score}}{100}
+        \]
+        \[
+        \text{ratio} =
+        \begin{cases}
+        \infty & \text{if } \text{pop\_norm}=0 \\[6pt]
+        \frac{\text{farm\_norm}}{\text{pop\_norm}} & \text{otherwise}
+        \end{cases}
+        \]
+
+        <h4>Step 3: Apply Adjustment Factor</h4>
+        <table>
+          <thead>
+            <tr>
+              <th>Ratio Range</th>
+              <th>Adjustment Factor</th>
+              <th>Interpretation</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>≥ 2.0</td>
+              <td>1.00 (no penalty)</td>
+              <td>Plenty of farm capacity for population</td>
+            </tr>
+            <tr>
+              <td>[1.0, 2.0)</td>
+              <td>0.90 – 1.00</td>
+              <td>Adequate capacity</td>
+            </tr>
+            <tr>
+              <td>[0.5, 1.0)</td>
+              <td>0.70 – 0.90</td>
+              <td>Moderate capacity relative to demand</td>
+            </tr>
+            <tr>
+              <td>[0.2, 0.5)</td>
+              <td>0.50 – 0.70</td>
+              <td>Limited capacity for population</td>
+            </tr>
+            <tr>
+              <td>< 0.2</td>
+              <td>0.30 – 0.50</td>
+              <td>Insufficient capacity for population</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <h4>Final Score</h4>
+        \[
+        \text{Farmshed\_Score} = \text{Base Score} \times \text{Adjustment Factor}
+        \]
+      </div>
+
+      <div class="note">
+        <strong>Why This Matters:</strong> Without population adjustment, dense urban areas surrounded by farms could score very high—but per-capita access might be quite low. The adjustment penalizes areas where population demand outstrips apparent agricultural capacity, while rural areas with moderate farms but few people see minimal penalty.
+      </div>
+    </section>
+
+    <section id="combined-score">
+      <h2>4. Combined Farmshed Score</h2>
+
+      <p>The combined score integrates all four dimensions using weighted averaging:</p>
+
+      <div class="equation-block">
+        <h4>Weighted Average (Base Score)</h4>
+        $$
+        \begin{aligned}
+        \text{Base Farmshed} = &\; 0.30 \times \text{Scale\_Score} \\
+        &+ 0.30 \times \text{Diversity\_Score} \\
+        &+ 0.20 \times \text{Quality\_Score} \\
+        &+ 0.20 \times \text{Accessibility\_Score}
+        \end{aligned}
+        $$
+        <p>After population adjustment, the final score range is <strong>0-100</strong>.</p>
+      </div>
+
+      <h3>4.1 Weighting Rationale</h3>
+      <table>
+        <thead>
+          <tr>
+            <th>Dimension</th>
+            <th>Weight</th>
+            <th>Justification</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Scale</td>
+            <td>30%</td>
+            <td>Production capacity is fundamental—without sufficient acreage, institutional-scale sourcing isn't possible</td>
+          </tr>
+          <tr>
+            <td>Diversity</td>
+            <td>30%</td>
+            <td>Product variety enables menu planning and nutritional completeness for hospital food service</td>
+          </tr>
+          <tr>
+            <td>Quality</td>
+            <td>20%</td>
+            <td>Organic/regenerative farms align with hospital sustainability and health missions</td>
+          </tr>
+          <tr>
+            <td>Accessibility</td>
+            <td>20%</td>
+            <td>CSA/market infrastructure demonstrates existing local distribution networks</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h3>4.2 Score Categories</h3>
+      <div class="important">
+        <ul>
+          <li><strong>High (≥85):</strong> Strong combined capacity even after population adjustment</li>
+          <li><strong>Medium-High (70–84):</strong> Above-average capacity and/or supportive population balance</li>
+          <li><strong>Medium (50–69):</strong> Moderate farmshed strength</li>
+          <li><strong>Medium-Low (30–49):</strong> Limited strength or higher population pressure</li>
+          <li><strong>Low (10–29):</strong> Sparse farmshed relative to population</li>
+          <li><strong>None (&lt;10):</strong> Very limited local food capacity</li>
+        </ul>
+      </div>
+    </section>
+
+    <section id="interpretation">
+      <h2>5. Interpreting the Results</h2>
+
+      <h3>5.1 State vs. National: Two Different Questions</h3>
+
+      <div class="exploratory">
+        <h4>State-Normalized Scores Answer:</h4>
+        <p>"<em>Within this state, which areas are best positioned for local food sourcing?</em>"</p>
+        <p>This is a <strong>relative</strong> comparison. A score of 80 means "top 20% within this state" but says nothing about absolute capacity. Use state scores when comparing hospitals within a single state or identifying regional patterns.</p>
+
+        <h4>National-Normalized Scores Answer:</h4>
+        <p>"<em>Compared to the most agricultural areas in the country, how does this area rank?</em>"</p>
+        <p>This is an <strong>absolute</strong> comparison. A score of 80 means the area has 80% of the agricultural capacity of the highest-producing regions nationwide. Use national scores when comparing across state boundaries or assessing absolute potential.</p>
+      </div>
+
+      <h3>5.2 What These Scores Do NOT Tell You</h3>
+
+      <div class="warning">
+        <strong>Limitations:</strong>
+        <ul>
+          <li><strong>Not a feasibility assessment:</strong> High scores don't guarantee that local sourcing is economically viable or logistically practical</li>
+          <li><strong>No supply-demand matching:</strong> The scores don't account for whether local production matches institutional demand (volume, timing, specific products needed)</li>
+          <li><strong>No economic factors:</strong> Pricing, contracts, transportation costs, and cold chain infrastructure are not modeled</li>
+          <li><strong>Static snapshot:</strong> Agricultural capacity varies seasonally and year-to-year; this represents one point in time</li>
+          <li><strong>Data completeness varies:</strong> Some farms don't appear in any database; urban agriculture is underrepresented</li>
+        </ul>
+      </div>
+
+      <h3>5.3 Appropriate Use Cases</h3>
+      <div class="important">
+        <strong>✓ Appropriate Uses:</strong>
+        <ul>
+          <li>Identifying hospitals with strong local sourcing <em>potential</em> for further investigation</li>
+          <li>Prioritizing investments in local food infrastructure</li>
+          <li>Understanding regional patterns in agricultural capacity</li>
+          <li>Policy planning for farm-to-institution programs</li>
+          <li>Research on food systems geography</li>
+        </ul>
+      </div>
+      <div class="warning">
+        <strong>✗ Inappropriate Uses:</strong>
+        <ul>
+          <li>Definitive claims about food availability or sourcing feasibility</li>
+          <li>Legal determinations of "local food" compliance</li>
+          <li>Replacement for direct farm surveys or market analysis</li>
+          <li>Guarantee of supply chain viability without further validation</li>
+        </ul>
+      </div>
+    </section>
+
+    <section id="validation">
+      <h2>6. Paths Toward Validation</h2>
+
+      <p>
+        A fundamental challenge with this methodology is that the national caps—while derived from cross-state analysis—are still internal to this dataset. The 95th percentile values represent the upper range of <em>what we observed</em>, not an externally validated threshold for "local sourcing is feasible here." Without ground truth validation, the scores remain sophisticated rankings rather than predictive assessments.
+      </p>
+
+      <p>
+        This section outlines potential approaches to validate the farmshed index against real-world outcomes. These represent future research directions rather than completed work.
+      </p>
+
+      <h3>6.1 Hospital Local Sourcing Surveys</h3>
+      <div class="dimension-box">
+        <p><strong>Approach:</strong> Identify hospitals that currently source food locally and test whether they have higher farmshed scores than hospitals that don't.</p>
+        <p><strong>Potential data sources:</strong></p>
+        <ul>
+          <li><strong>Health Care Without Harm</strong> / Practice Greenhealth member hospitals report sustainable food purchasing metrics</li>
+          <li><strong>State farm-to-institution programs</strong> often track participating hospitals</li>
+          <li><strong>Hospital sustainability reports</strong> from larger health systems</li>
+          <li><strong>Direct surveys</strong> of hospital food service directors about local sourcing percentages and barriers</li>
+        </ul>
+        <p><strong>Test:</strong> Do hospitals reporting high local sourcing percentages cluster in high-farmshed-score areas?</p>
+        <p><strong>Limitation:</strong> Selection bias is a concern—hospitals that actively source locally may have helped <em>create</em> the local food infrastructure (CSAs, farmers markets) that the index measures. Cause and effect may be entangled.</p>
+      </div>
+
+      <h3>6.2 Expert and Practitioner Validation</h3>
+      <div class="dimension-box">
+        <p><strong>Approach:</strong> Interview food service directors at hospitals across the score spectrum to assess face validity.</p>
+        <p><strong>Sample questions:</strong></p>
+        <ul>
+          <li>"What percentage of your food budget comes from local sources (within 250 miles)?"</li>
+          <li>"What are your biggest barriers to increasing local sourcing?"</li>
+          <li>"Looking at this score for your hospital's area, does it match your intuition about local food availability?"</li>
+        </ul>
+        <p><strong>Value:</strong> Qualitative insights could reveal where the index succeeds, where it fails, and what dimensions might be missing (e.g., cold chain infrastructure, distributor relationships, seasonal availability).</p>
+      </div>
+
+      <h3>6.3 Supply-Demand Feasibility Modeling</h3>
+      <div class="dimension-box">
+        <p><strong>Approach:</strong> Work backward from actual hospital food demand to test whether local supply could theoretically meet it.</p>
+        <p><strong>Method:</strong></p>
+        <ol>
+          <li>Estimate typical food volume needs for hospitals by bed count (e.g., pounds of produce per week)</li>
+          <li>Calculate theoretical production capacity of farms within a defined radius (50-100 miles)</li>
+          <li>Compare supply capacity to demand and correlate with farmshed scores</li>
+        </ol>
+        <p><strong>Potential finding:</strong> "A farmshed score of 60 corresponds to areas where local farms could theoretically supply approximately 40% of a typical hospital's produce needs."</p>
+        <p><strong>Limitation:</strong> This is a significant research undertaking requiring production yield estimates, hospital food service data, and assumptions about what fraction of farm output is available for institutional purchase.</p>
+      </div>
+
+      <h3>6.4 Correlation with Independent Indicators</h3>
+      <div class="dimension-box">
+        <p><strong>Approach:</strong> Test whether farmshed scores correlate with independent measures that <em>should</em> relate to local food capacity.</p>
+        <table>
+          <thead>
+            <tr>
+              <th>Independent Indicator</th>
+              <th>Expected Relationship</th>
+              <th>Data Source</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>USDA Food Desert designation</td>
+              <td>Negative correlation</td>
+              <td>USDA Food Access Research Atlas</td>
+            </tr>
+            <tr>
+              <td>Farmers market count (USDA)</td>
+              <td>Positive correlation</td>
+              <td>USDA National Farmers Market Directory</td>
+            </tr>
+            <tr>
+              <td>Farm-to-school program participation</td>
+              <td>Positive correlation</td>
+              <td>USDA Farm to School Census</td>
+            </tr>
+            <tr>
+              <td>State agricultural output per capita</td>
+              <td>Positive correlation</td>
+              <td>USDA NASS state statistics</td>
+            </tr>
+            <tr>
+              <td>Local food policy council presence</td>
+              <td>Positive correlation</td>
+              <td>Food Policy Networks database</td>
+            </tr>
+          </tbody>
+        </table>
+        <p><strong>Value:</strong> Strong correlations with multiple independent indicators would provide convergent validity—evidence that the index captures something real about local food systems.</p>
+      </div>
+
+      <h3>6.5 Known Extremes Test</h3>
+      <div class="dimension-box">
+        <p><strong>Approach:</strong> Verify that the index produces sensible results for areas with known characteristics.</p>
+        <p><strong>Expected high scores:</strong></p>
+        <ul>
+          <li>Lancaster County, Pennsylvania (intensive diversified agriculture)</li>
+          <li>Hudson Valley, New York (farm-to-table culture, high CSA density)</li>
+          <li>Vermont's Champlain Valley (strong local food movement)</li>
+          <li>Finger Lakes, New York (diversified fruit and vegetable production)</li>
+        </ul>
+        <p><strong>Expected low scores:</strong></p>
+        <ul>
+          <li>Dense urban cores far from agricultural land (Manhattan, downtown Boston)</li>
+          <li>Industrial/suburban areas with minimal farming</li>
+        </ul>
+        <p><strong>Test:</strong> Do these known extremes align with index predictions? Failure to correctly rank obvious cases would indicate fundamental problems with the methodology.</p>
+      </div>
+
+      <h3>6.6 Implications for Index Interpretation</h3>
+
+      <p>Until validation studies are completed, we recommend interpreting farmshed scores as a <strong>screening and prioritization tool</strong> rather than a feasibility assessment:</p>
+
+      <div class="important">
+        <table>
+          <thead>
+            <tr>
+              <th>Score Range</th>
+              <th>Recommended Interpretation</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>≥70</td>
+              <td><strong>High priority for investigation.</strong> Strong indicators suggest local sourcing may be viable. Direct outreach to farms and food service assessment recommended.</td>
+            </tr>
+            <tr>
+              <td>50–69</td>
+              <td><strong>Moderate potential.</strong> Some local food infrastructure exists. Feasibility depends on specific hospital needs and willingness to develop supplier relationships.</td>
+            </tr>
+            <tr>
+              <td>30–49</td>
+              <td><strong>Challenging but possible.</strong> Limited local capacity may require regional sourcing (100+ miles) or focus on specific product categories.</td>
+            </tr>
+            <tr>
+              <td>&lt;30</td>
+              <td><strong>Structural barriers likely.</strong> Local sourcing at scale would require significant infrastructure investment or policy intervention. May still be viable for small-scale pilots or specific products.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="exploratory">
+        <strong>Call for Collaboration:</strong> If you have access to hospital local sourcing data, farm-to-institution program records, or expertise in food systems validation, we welcome collaboration to strengthen this methodology. Contact information is provided in the About section.
+      </div>
+    </section>
+
+    <section id="data-sources">
+      <h2>7. Data Sources</h2>
+
+      <div class="data-source">
+        <h4>7.1 Cropland Data Layer (CDL) 2024</h4>
+        <p><strong>Source:</strong> USDA National Agricultural Statistics Service (NASS)</p>
+        <p><strong>Resolution:</strong> 30 meters nationwide; 10 meters in select states</p>
+        <p><strong>Classification:</strong> ~250 crop and land cover classes</p>
+        <p><strong>CRS:</strong> NAD83 Conus Albers (EPSG:5070)</p>
+        <p><strong>Use:</strong> Scale dimension (filtered to human food crops) and Diversity dimension (crop type variety)</p>
+      </div>
+
+      <div class="data-source">
+        <h4>6.2 Farm Point Databases</h4>
+        <p><strong>Sources:</strong></p>
+        <ul>
+          <li><strong>LocalHarvest:</strong> Web-scraped farm listings with product information, CSA/market flags</li>
+          <li><strong>Rodale Institute:</strong> Organic farm database via ArcGIS REST service</li>
+          <li><strong>USDA Organic Integrity Database:</strong> Certified organic operations</li>
+          <li><strong>Regenerative farm self-reports:</strong> Operations practicing regenerative agriculture</li>
+        </ul>
+        <p><strong>Use:</strong> Diversity (product lists), Quality (organic/regenerative flags), Accessibility (CSA/market flags)</p>
+      </div>
+
+      <div class="data-source">
+        <h4>6.3 OpenStreetMap Farm Polygons</h4>
+        <p><strong>Tags:</strong> landuse=farmland, farmyard, orchard, vineyard</p>
+        <p><strong>Use:</strong> Supplement CDL with community-mapped agricultural areas</p>
+      </div>
+
+      <div class="data-source">
+        <h4>6.4 Census Block Groups & Population</h4>
+        <p><strong>Geography:</strong> TIGER/Line Shapefiles 2023 (U.S. Census Bureau)</p>
+        <p><strong>Population:</strong> American Community Survey (ACS) 5-Year Estimates, Table B01003_001E (Total Population)</p>
+        <p><strong>Use:</strong> Spatial aggregation unit; population used for demand adjustment</p>
+      </div>
+
+      <div class="data-source">
+        <h4>6.5 Hospital Locations</h4>
+        <p><strong>Primary Source:</strong> OpenStreetMap via Overpass API</p>
+        <p><strong>Query Tags:</strong> amenity=hospital</p>
+        <p><strong>Classification:</strong> Hospitals are classified by type (general acute, psychiatric, rehabilitation, children's, veterans, etc.) based on OSM tags and name pattern matching</p>
+        <p><strong>Coverage:</strong> Northeast US states (Connecticut, Maine, Massachusetts, New Hampshire, New Jersey, New York, Pennsylvania, Rhode Island, Vermont)</p>
+        <p><strong>Geocoding:</strong> Hospital coordinates come directly from OSM point locations or way/relation centroids</p>
+      </div>
+    </section>
+
+    <section id="workflow">
+      <h2>8. Analysis Workflow</h2>
+
+      <img src="Farmshed_workflow.png" alt="Hospital Farmshed Analysis Workflow" class="workflow-image">
+
+      <p>The analysis follows a 12-step pipeline for each state:</p>
+
+      <ol>
+        <li><strong>State Boundary:</strong> Download TIGER state boundary, clip to target state</li>
+        <li><strong>Hospitals:</strong> Load OSM hospital points, clip to state</li>
+        <li><strong>Block Groups & Population:</strong> Download TIGER block groups + ACS population data</li>
+        <li><strong>CDL Raster Clipping:</strong> Clip national CDL to state extent</li>
+        <li><strong>Farm Points:</strong> Load merged farm databases (Rodale + LocalHarvest + regenerative)</li>
+        <li><strong>Farm Polygons:</strong> Vectorize CDL to human food polygons + merge OSM farms</li>
+        <li><strong>Scale Dimension:</strong> Calculate acreage per block group → <code>blockgroup_scale.geojson</code></li>
+        <li><strong>Diversity Dimension:</strong> Count unique products per block group → <code>blockgroup_diversity.geojson</code></li>
+        <li><strong>Quality Dimension:</strong> Calculate organic/regenerative density → <code>blockgroup_quality.geojson</code></li>
+        <li><strong>Accessibility Dimension:</strong> Calculate CSA/market density → <code>blockgroup_accessibility.geojson</code></li>
+        <li><strong>Combined Farmshed:</strong> Weighted average + population adjustment → <code>farmshed_combined.geojson</code></li>
+        <li><strong>Hospital Assignment:</strong> Spatial join hospitals to block groups → <code>hospitals_with_farmshed.geojson</code></li>
+      </ol>
+
+      <div class="note">
+        <strong>Running the Pipeline:</strong>
+        <pre><code>python scripts/build_state_farmshed_v2.py --state-fips 25 --state-name massachusetts</code></pre>
+      </div>
+    </section>
+
+    <section id="technical">
+      <h2>9. Technical Implementation</h2>
+
+      <h3>9.1 Software Stack</h3>
+      <ul>
+        <li><strong>Python 3.9+</strong> – Core processing</li>
+        <li><strong>GeoPandas 0.14+</strong> – Vector data manipulation</li>
+        <li><strong>Rasterio 1.3+</strong> – CDL raster processing</li>
+        <li><strong>NumPy/Pandas</strong> – Numerical computations</li>
+        <li><strong>Shapely 2.0+</strong> – Geometric operations (buffers, spatial joins)</li>
+        <li><strong>SciPy</strong> – Percentile ranking (rankdata)</li>
+        <li><strong>MapLibre GL JS</strong> – Web visualization</li>
+      </ul>
+
+      <h3>9.2 Output Files</h3>
+      <p>All outputs saved to <code>data_out/{state_name}/</code>:</p>
+      <ul>
+        <li><code>boundary.geojson</code> – State outline</li>
+        <li><code>hospitals.geojson</code> – Hospital locations</li>
+        <li><code>population_density.geojson</code> – Block groups with population</li>
+        <li><code>farm_points_unified.geojson</code> – All farm point data</li>
+        <li><code>farm_polygons_human_food.geojson</code> – CDL+OSM filtered for human food</li>
+        <li><code>blockgroup_scale.geojson</code> – Scale dimension (0-100)</li>
+        <li><code>blockgroup_diversity.geojson</code> – Diversity dimension (0-100)</li>
+        <li><code>blockgroup_quality.geojson</code> – Quality dimension (0-100)</li>
+        <li><code>blockgroup_accessibility.geojson</code> – Accessibility dimension (0-100)</li>
+        <li><code>farmshed_combined.geojson</code> – Combined farmshed (0-100)</li>
+        <li><code>hospitals_with_farmshed.geojson</code> – <strong>Final output with all scores</strong></li>
+      </ul>
+
+      <h3>9.3 Geographic Coverage</h3>
+      <p>The pipeline supports any U.S. state. Currently processed states:</p>
+      <table style="margin-top: 20px;">
+        <thead>
+          <tr>
+            <th>State</th>
+            <th>FIPS</th>
+            <th>Hospitals</th>
+            <th>Notes</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>Connecticut</td><td>09</td><td>~30</td><td>Northeast region</td></tr>
+          <tr><td>Maine</td><td>23</td><td>~35</td><td>Northeast region</td></tr>
+          <tr><td>Massachusetts</td><td>25</td><td>~66</td><td>Primary case study</td></tr>
+          <tr><td>New Hampshire</td><td>33</td><td>~25</td><td>Northeast region</td></tr>
+          <tr><td>New Jersey</td><td>34</td><td>~70</td><td>Northeast region</td></tr>
+          <tr><td>New York</td><td>36</td><td>~180</td><td>Largest sample</td></tr>
+          <tr><td>Pennsylvania</td><td>42</td><td>~170</td><td>Agricultural heartland</td></tr>
+          <tr><td>Rhode Island</td><td>44</td><td>~12</td><td>Smallest state</td></tr>
+          <tr><td>Vermont</td><td>50</td><td>~15</td><td>Northeast region</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section id="references">
+      <h2>10. References & Resources</h2>
+
+      <h3>10.1 Data Sources</h3>
+      <ul>
+        <li>USDA NASS Cropland Data Layer: <a href="https://www.nass.usda.gov/Research_and_Science/Cropland/" target="_blank">nass.usda.gov/Cropland</a></li>
+        <li>LocalHarvest: <a href="https://www.localharvest.org" target="_blank">localharvest.org</a></li>
+        <li>Rodale Institute: <a href="https://rodaleinstitute.org" target="_blank">rodaleinstitute.org</a></li>
+        <li>USDA Organic Integrity Database: <a href="https://organic.ams.usda.gov/integrity/" target="_blank">organic.ams.usda.gov</a></li>
+        <li>U.S. Census Bureau TIGER/Line: <a href="https://www.census.gov/geographies/mapping-files/" target="_blank">census.gov</a></li>
+        <li>American Community Survey: <a href="https://www.census.gov/programs-surveys/acs" target="_blank">census.gov/acs</a></li>
+        <li>OpenStreetMap: <a href="https://www.openstreetmap.org" target="_blank">openstreetmap.org</a></li>
+      </ul>
+
+      <h3>10.2 Related Literature</h3>
+      <ul>
+        <li>Peters, C. J., et al. (2016). Mapping potential foodsheds in New York State. <em>Renewable Agriculture and Food Systems</em>, 31(1), 72-84.</li>
+        <li>Meter, K. (2011). <em>Mapping the Minnesota food industry</em>. Crossroads Resource Center.</li>
+        <li>Martinez, S., et al. (2010). <em>Local food systems: Concepts, impacts, and issues</em>. USDA ERS Report No. 97.</li>
+        <li>Born, B., & Purcell, M. (2006). Avoiding the local trap: Scale and food systems in planning research. <em>Journal of Planning Education and Research</em>, 26(2), 195-207.</li>
+      </ul>
+    </section>
+
+    <section id="about">
+      <h2>11. About This Project</h2>
+      <p>
+        This hospital farmshed analysis tool was developed to support research into local food systems, farm-to-institution programs, and regional agricultural capacity. The four-dimensional methodology provides a framework for assessing local food access that accounts for production scale, product diversity, farming practices, and distribution infrastructure.
+      </p>
+      <p>
+        While primarily designed for hospital food sourcing analysis, the underlying farmshed scores can serve broader applications: commercial food businesses evaluating location decisions, policy makers assessing food system investments, or individuals understanding their local agricultural landscape.
+      </p>
+      <div class="important" style="margin-top: 20px;">
+        <p><strong>Created by:</strong> <a href="https://tyreespatial.com" target="_blank" style="color: #2c3e50; font-weight: 600;">TyreeSpatial</a></p>
+        <p>For questions, collaborations, or custom analyses: <strong>contact@tyreespatial.com</strong></p>
+      </div>
+    </section>
+
+    <footer style="margin-top: 60px; padding-top: 20px; border-top: 2px solid #ecf0f1; color: #7f8c8d;">
+      <p>© 2025 TyreeSpatial | <a href="https://tyreespatial.com" target="_blank" style="color: #7f8c8d;">tyreespatial.com</a></p>
+      <p>Last updated: January 2025 - Version 2.2</p>
+      <p><a href="index.html" style="color: #3498db;">← Back to Visualization</a></p>
+    </footer>
+  </div>
+</body>
+</html>

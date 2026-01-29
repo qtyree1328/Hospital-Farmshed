@@ -1,0 +1,955 @@
+// Global state
+let currentState = null;
+let allStatesMode = false;
+let loadedStates = [];
+let layerOrder = ['neighborhoodFarmDensity', 'farmshedAccessibility', 'population', 'hospitals'];
+let nonHospitalHoverEnabled = false;
+let farmPopup = null;
+let farmshedPopup = null;
+let popPopup = null;
+
+// Initialize map
+const map = new maplibregl.Map({
+  container: 'map',
+  style: {
+    version: 8,
+    sources: {
+      'satellite': {
+        type: 'raster',
+        tiles: [
+          'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'
+        ],
+        tileSize: 256,
+        attribution: 'Esri, Maxar, Earthstar Geographics'
+      }
+    },
+    layers: [
+      { id: 'satellite', type: 'raster', source: 'satellite' }
+    ]
+  },
+  center: [-98, 38],
+  zoom: 4
+});
+
+// Load available states and initialize
+async function initializeApp() {
+  try {
+    const response = await fetch('../data_out/states.json');
+    const registry = await response.json();
+
+    const stateSelect = document.getElementById('state-select');
+    stateSelect.innerHTML = '';
+
+    if (registry.states.length === 0) {
+      stateSelect.innerHTML = '<option value="">No states available</option>';
+      return;
+    }
+
+    // Add "Select a state" placeholder
+    const placeholderOption = document.createElement('option');
+    placeholderOption.value = '';
+    placeholderOption.textContent = 'Select a state...';
+    stateSelect.appendChild(placeholderOption);
+
+    // Add "All States" option
+    const allOption = document.createElement('option');
+    allOption.value = 'all';
+    allOption.textContent = 'All States';
+    stateSelect.appendChild(allOption);
+
+    // Add individual states
+    registry.states.forEach(state => {
+      const option = document.createElement('option');
+      option.value = state.name;
+      option.textContent = state.display_name;
+      stateSelect.appendChild(option);
+    });
+
+    // Setup state selection handler
+    stateSelect.addEventListener('change', (e) => {
+      const selectedValue = e.target.value;
+      if (selectedValue === '') {
+        clearMap();
+      } else if (selectedValue === 'all') {
+        loadAllStates(registry.states);
+      } else {
+        loadState(selectedValue);
+      }
+    });
+
+  } catch (error) {
+    console.error('Error loading states:', error);
+    // Fallback to Massachusetts
+    const stateSelect = document.getElementById('state-select');
+    stateSelect.innerHTML = '<option value="">Select a state...</option>';
+    stateSelect.innerHTML += '<option value="massachusetts">Massachusetts</option>';
+  }
+}
+
+function clearMap() {
+  // Remove all existing layers (both single-state and multi-state)
+  const style = map.getStyle();
+  if (style && style.layers) {
+    // Remove all layers except the base satellite layer
+    style.layers.forEach(layer => {
+      if (layer.id !== 'satellite') {
+        if (map.getLayer(layer.id)) map.removeLayer(layer.id);
+      }
+    });
+
+    // Remove all sources except satellite
+    Object.keys(style.sources).forEach(sourceId => {
+      if (sourceId !== 'satellite') {
+        if (map.getSource(sourceId)) map.removeSource(sourceId);
+      }
+    });
+  }
+
+  // Reset global state
+  currentState = null;
+  allStatesMode = false;
+  loadedStates = [];
+
+  // Reset map view to US
+  map.flyTo({ center: [-98, 38], zoom: 4 });
+}
+
+async function loadAllStates(states) {
+  clearMap();
+  allStatesMode = true;
+  loadedStates = states.map(s => s.name);
+
+  try {
+    // Collect all boundaries to calculate combined extent
+    const allBoundaries = [];
+
+    for (const state of states) {
+      const stateDir = `../data_out/${state.name}`;
+
+      try {
+        const boundary = await fetch(`${stateDir}/boundary.geojson`).then(r => r.json());
+        allBoundaries.push(boundary);
+      } catch (err) {
+        console.warn(`Could not load boundary for ${state.name}`);
+      }
+    }
+
+    if (allBoundaries.length === 0) {
+      alert('No state data available');
+      return;
+    }
+
+    // Calculate combined bounding box
+    const combinedBbox = turf.bbox({
+      type: 'FeatureCollection',
+      features: allBoundaries.flatMap(b => b.features || [b])
+    });
+
+    map.fitBounds([[combinedBbox[0], combinedBbox[1]], [combinedBbox[2], combinedBbox[3]]], { padding: 40 });
+
+    // Load all state data
+    for (const state of states) {
+      const stateDir = `../data_out/${state.name}`;
+
+      try {
+        // Add boundary
+        const boundaryId = `${state.name}_boundary`;
+        if (!map.getSource(boundaryId)) {
+          map.addSource(boundaryId, { type: 'geojson', data: `${stateDir}/boundary.geojson` });
+          map.addLayer({
+            id: boundaryId,
+            type: 'line',
+            source: boundaryId,
+            paint: { 'line-color': '#ffffff', 'line-width': 2 }
+          });
+        }
+
+        // Add neighborhood farm density (DEFAULT VISIBLE)
+        const farmId = `${state.name}_neighborhoodFarmDensity`;
+        if (!map.getSource(farmId)) {
+          map.addSource(farmId, { type: 'geojson', data: `${stateDir}/neighborhood_farm_density.geojson` });
+          map.addLayer({
+            id: farmId,
+            type: 'fill',
+            source: farmId,
+            layout: { visibility: 'visible' },
+            paint: {
+              'fill-color': [
+                'interpolate',
+                ['linear'],
+                ['get', 'neighborhood_farm_score'],
+                0, '#f7fbff',
+                5, '#deebf7',
+                10, '#c6dbef',
+                20, '#9ecae1',
+                30, '#6baed6',
+                40, '#4292c6',
+                60, '#2171b5',
+                80, '#08519c',
+                100, '#08306b'
+              ],
+              'fill-opacity': 0.8
+            }
+          });
+        }
+
+        // Add hospitals (DEFAULT VISIBLE) with zoom-based sizing
+        const hospitalId = `${state.name}_hospitals`;
+        if (!map.getSource(hospitalId)) {
+          map.addSource(hospitalId, { type: 'geojson', data: `${stateDir}/hospitals_with_farmshed.geojson` });
+          map.addLayer({
+            id: hospitalId,
+            type: 'circle',
+            source: hospitalId,
+            layout: { visibility: 'visible' },
+            paint: {
+              'circle-color': [
+                'interpolate',
+                ['linear'],
+                ['get', 'farmshed_score'],
+                0, '#d73027',
+                25, '#fc8d59',
+                50, '#fee08b',
+                75, '#91cf60',
+                100, '#1a9850'
+              ],
+              'circle-radius': [
+                'interpolate',
+                ['exponential', 1.5],
+                ['zoom'],
+                4, [
+                  'interpolate',
+                  ['linear'],
+                  ['get', 'farmshed_score'],
+                  0, 3,
+                  25, 4.5,
+                  50, 6,
+                  75, 7.5,
+                  100, 9
+                ],
+                8, [
+                  'interpolate',
+                  ['linear'],
+                  ['get', 'farmshed_score'],
+                  0, 6,
+                  25, 8,
+                  50, 10,
+                  75, 12,
+                  100, 14
+                ],
+                12, [
+                  'interpolate',
+                  ['linear'],
+                  ['get', 'farmshed_score'],
+                  0, 10,
+                  25, 14,
+                  50, 18,
+                  75, 22,
+                  100, 26
+                ]
+              ],
+              'circle-stroke-width': 0
+            }
+          });
+        }
+
+        // Add farmshed accessibility (DEFAULT HIDDEN)
+        const farmshedId = `${state.name}_farmshedAccessibility`;
+        if (!map.getSource(farmshedId)) {
+          map.addSource(farmshedId, { type: 'geojson', data: `${stateDir}/farmshed_accessibility.geojson` });
+          map.addLayer({
+            id: farmshedId,
+            type: 'fill',
+            source: farmshedId,
+            layout: { visibility: 'none' },
+            paint: {
+              'fill-color': [
+                'interpolate',
+                ['linear'],
+                ['get', 'farmshed_accessibility'],
+                0, '#d9d9d9',
+                1, '#08306b',
+                25, '#2171b5',
+                50, '#7fcdbb',
+                75, '#c7e9b4',
+                100, '#006d2c'
+              ],
+              'fill-opacity': 0.8
+            }
+          });
+        }
+
+        // Add population density (DEFAULT HIDDEN)
+        const populationId = `${state.name}_population`;
+        if (!map.getSource(populationId)) {
+          map.addSource(populationId, { type: 'geojson', data: `${stateDir}/population_density.geojson` });
+          map.addLayer({
+            id: populationId,
+            type: 'fill',
+            source: populationId,
+            layout: { visibility: 'none' },
+            paint: {
+              'fill-color': [
+                'step',
+                ['get', 'pop_density'],
+                '#fff5eb',
+                500, '#fee6ce',
+                1000, '#fdd0a2',
+                2000, '#fdae6b',
+                4000, '#fd8d3c',
+                8000, '#e6550d',
+                12000, '#a63603'
+              ],
+              'fill-opacity': 0.8
+            }
+          });
+        }
+
+      } catch (err) {
+        console.warn(`Could not load data for ${state.name}:`, err);
+      }
+    }
+
+    // Sync checkbox states with default layer visibility
+    document.getElementById('toggle-hospitals').checked = true;
+    document.getElementById('toggle-neighborhood-farm').checked = true;
+    document.getElementById('toggle-farmshed-accessibility').checked = false;
+    document.getElementById('toggle-population').checked = false;
+
+    // Set up controls AFTER loading all layers
+    setupToggles();
+    setupLayerOrdering();
+    applyLayerOrder();
+
+  } catch (error) {
+    console.error('Error loading all states:', error);
+    alert('Failed to load all states data');
+  }
+}
+
+// Load data for a specific state
+async function loadState(stateName) {
+  if (!map.loaded()) {
+    map.on('load', () => loadState(stateName));
+    return;
+  }
+
+  currentState = stateName;
+  allStatesMode = false;
+  loadedStates = [stateName];
+  const stateDir = `../data_out/${stateName}`;
+
+  try {
+    // Remove existing layers if present
+    const layersToRemove = ['hospitals', 'neighborhoodFarmDensity', 'farmshedAccessibility',
+                             'population', 'boundary'];
+    layersToRemove.forEach(layerId => {
+      if (map.getLayer(layerId)) map.removeLayer(layerId);
+      if (map.getSource(layerId)) map.removeSource(layerId);
+    });
+
+    // Load boundary
+    const boundary = await fetch(`${stateDir}/boundary.geojson`).then(r => r.json());
+    const bbox = turf.bbox(boundary);
+    map.fitBounds([[bbox[0], bbox[1]], [bbox[2], bbox[3]]], { padding: 40 });
+
+    // Add boundary
+    map.addSource('boundary', { type: 'geojson', data: `${stateDir}/boundary.geojson` });
+    map.addLayer({
+      id: 'boundary',
+      type: 'line',
+      source: 'boundary',
+      paint: { 'line-color': '#ffffff', 'line-width': 2 }
+    });
+
+    // Add neighborhood farm density layer (DEFAULT VISIBLE)
+    map.addSource('neighborhoodFarmDensity', {
+      type: 'geojson',
+      data: `${stateDir}/neighborhood_farm_density.geojson`
+    });
+    map.addLayer({
+      id: 'neighborhoodFarmDensity',
+      type: 'fill',
+      source: 'neighborhoodFarmDensity',
+      layout: { visibility: 'visible' },
+      paint: {
+        'fill-color': [
+          'interpolate',
+          ['linear'],
+          ['get', 'neighborhood_farm_score'],
+          0, '#f7fbff',
+          5, '#deebf7',
+          10, '#c6dbef',
+          20, '#9ecae1',
+          30, '#6baed6',
+          40, '#4292c6',
+          60, '#2171b5',
+          80, '#08519c',
+          100, '#08306b'
+        ],
+        'fill-opacity': 1.0
+      }
+    });
+
+    // Add farmshed accessibility layer (categorical blue to green)
+    map.addSource('farmshedAccessibility', {
+      type: 'geojson',
+      data: `${stateDir}/farmshed_accessibility.geojson`
+    });
+    map.addLayer({
+      id: 'farmshedAccessibility',
+      type: 'fill',
+      source: 'farmshedAccessibility',
+      layout: { visibility: 'none' },
+      paint: {
+        'fill-color': [
+          'interpolate',
+          ['linear'],
+          ['get', 'farmshed_accessibility'],
+          0, '#d9d9d9',
+          1, '#08306b',
+          25, '#2171b5',
+          50, '#7fcdbb',
+          75, '#c7e9b4',
+          100, '#006d2c'
+        ],
+        'fill-opacity': 1.0
+      }
+    });
+
+    // Add population density layer
+    map.addSource('population', {
+      type: 'geojson',
+      data: `${stateDir}/population_density.geojson`
+    });
+    map.addLayer({
+      id: 'population',
+      type: 'fill',
+      source: 'population',
+      layout: { visibility: 'none' },
+      paint: {
+        'fill-color': [
+          'step',
+          ['get', 'pop_density'],
+          '#fff5eb',
+          500, '#fee6ce',
+          1000, '#fdd0a2',
+          2000, '#fdae6b',
+          4000, '#fd8d3c',
+          8000, '#e6550d',
+          12000, '#a63603'
+        ],
+        'fill-opacity': 1.0
+      }
+    });
+
+    // Add hospitals (DEFAULT VISIBLE) - sized by farmshed_score with zoom control
+    map.addSource('hospitals', {
+      type: 'geojson',
+      data: `${stateDir}/hospitals_with_farmshed.geojson`
+    });
+    map.addLayer({
+      id: 'hospitals',
+      type: 'circle',
+      source: 'hospitals',
+      layout: { visibility: 'visible' },
+      paint: {
+        'circle-color': [
+          'interpolate',
+          ['linear'],
+          ['get', 'farmshed_score'],
+          0, '#d73027',       // Red for no farmshed access
+          25, '#fc8d59',      // Orange for low
+          50, '#fee08b',      // Yellow for medium
+          75, '#91cf60',      // Light green for high
+          100, '#1a9850'      // Dark green for very high
+        ],
+        'circle-radius': [
+          'interpolate',
+          ['exponential', 1.5],
+          ['zoom'],
+          4, [
+            'interpolate',
+            ['linear'],
+            ['get', 'farmshed_score'],
+            0, 3,
+            25, 4.5,
+            50, 6,
+            75, 7.5,
+            100, 9
+          ],
+          8, [
+            'interpolate',
+            ['linear'],
+            ['get', 'farmshed_score'],
+            0, 6,
+            25, 8,
+            50, 10,
+            75, 12,
+            100, 14
+          ],
+          12, [
+            'interpolate',
+            ['linear'],
+            ['get', 'farmshed_score'],
+            0, 10,
+            25, 14,
+            50, 18,
+            75, 22,
+            100, 26
+          ]
+        ],
+        'circle-stroke-width': 0
+      }
+    });
+
+    // Sync checkbox states with layer visibility
+    document.getElementById('toggle-hospitals').checked = true;
+    document.getElementById('toggle-neighborhood-farm').checked = true;
+    document.getElementById('toggle-farmshed-accessibility').checked = false;
+    document.getElementById('toggle-population').checked = false;
+
+    // Apply initial layer ordering (bottom to top)
+    applyLayerOrder();
+
+    addPopups();
+    setupToggles();
+    setupLayerOrdering();
+    renderLegend('neighborhoodFarmDensity');
+
+  } catch (error) {
+    console.error(`Error loading state ${stateName}:`, error);
+    alert(`Failed to load data for ${stateName}. Make sure you've run the analysis for this state.`);
+  }
+}
+
+function setupToggles() {
+  // Remove existing listeners to avoid duplicates
+  const newToggleHospitals = document.getElementById('toggle-hospitals').cloneNode(true);
+  document.getElementById('toggle-hospitals').replaceWith(newToggleHospitals);
+
+  const newToggleNeighborhood = document.getElementById('toggle-neighborhood-farm').cloneNode(true);
+  document.getElementById('toggle-neighborhood-farm').replaceWith(newToggleNeighborhood);
+
+  const newToggleFarmshed = document.getElementById('toggle-farmshed-accessibility').cloneNode(true);
+  document.getElementById('toggle-farmshed-accessibility').replaceWith(newToggleFarmshed);
+
+  const newTogglePop = document.getElementById('toggle-population').cloneNode(true);
+  document.getElementById('toggle-population').replaceWith(newTogglePop);
+
+  document.getElementById('toggle-hospitals').addEventListener('change', (e) => {
+    const vis = e.target.checked ? 'visible' : 'none';
+    if (allStatesMode) {
+      // Toggle all state-specific hospital layers
+      loadedStates.forEach(stateName => {
+        const layerId = `${stateName}_hospitals`;
+        if (map.getLayer(layerId)) {
+          map.setLayoutProperty(layerId, 'visibility', vis);
+        }
+      });
+    } else {
+      // Toggle single-state layer
+      if (map.getLayer('hospitals')) {
+        map.setLayoutProperty('hospitals', 'visibility', vis);
+      }
+    }
+  });
+
+  document.getElementById('toggle-neighborhood-farm').addEventListener('change', (e) => {
+    const vis = e.target.checked ? 'visible' : 'none';
+    if (allStatesMode) {
+      // Toggle all state-specific farm density layers
+      loadedStates.forEach(stateName => {
+        const layerId = `${stateName}_neighborhoodFarmDensity`;
+        if (map.getLayer(layerId)) {
+          map.setLayoutProperty(layerId, 'visibility', vis);
+        }
+      });
+    } else {
+      // Toggle single-state layer
+      if (map.getLayer('neighborhoodFarmDensity')) {
+        map.setLayoutProperty('neighborhoodFarmDensity', 'visibility', vis);
+        if (e.target.checked) renderLegend('neighborhoodFarmDensity');
+      }
+    }
+  });
+
+  document.getElementById('toggle-farmshed-accessibility').addEventListener('change', (e) => {
+    const vis = e.target.checked ? 'visible' : 'none';
+    if (allStatesMode) {
+      // Toggle all state-specific farmshed layers
+      loadedStates.forEach(stateName => {
+        const layerId = `${stateName}_farmshedAccessibility`;
+        if (map.getLayer(layerId)) {
+          map.setLayoutProperty(layerId, 'visibility', vis);
+        }
+      });
+    } else {
+      // Toggle single-state layer
+      if (map.getLayer('farmshedAccessibility')) {
+        map.setLayoutProperty('farmshedAccessibility', 'visibility', vis);
+        if (e.target.checked) renderLegend('farmshedAccessibility');
+      }
+    }
+  });
+
+  document.getElementById('toggle-population').addEventListener('change', (e) => {
+    const vis = e.target.checked ? 'visible' : 'none';
+    if (allStatesMode) {
+      // Toggle all state-specific population layers
+      loadedStates.forEach(stateName => {
+        const layerId = `${stateName}_population`;
+        if (map.getLayer(layerId)) {
+          map.setLayoutProperty(layerId, 'visibility', vis);
+        }
+      });
+    } else {
+      // Toggle single-state layer
+      if (map.getLayer('population')) {
+        map.setLayoutProperty('population', 'visibility', vis);
+        if (e.target.checked) renderLegend('population');
+      }
+    }
+  });
+
+  // CDL toggle
+  const cdlToggle = document.getElementById('toggle-cdl').cloneNode(true);
+  document.getElementById('toggle-cdl').replaceWith(cdlToggle);
+
+  document.getElementById('toggle-cdl').addEventListener('change', async (e) => {
+    const vis = e.target.checked ? 'visible' : 'none';
+
+    // Add CDL image overlay layer if it doesn't exist
+    if (!map.getLayer('cdl-raster-full')) {
+      try {
+        // Load bounds from cdl_bounds.json
+        const cdlBoundsData = await fetch('./cdl_bounds.json').then(r => r.json());
+        const [minLng, minLat] = cdlBoundsData.bounds[0];
+        const [maxLng, maxLat] = cdlBoundsData.bounds[1];
+
+        // Add full CDL as image overlay
+        map.addSource('cdl-raster-full', {
+          type: 'image',
+          url: './cdl_full.png',
+          coordinates: [
+            [minLng, maxLat], // top-left
+            [maxLng, maxLat], // top-right
+            [maxLng, minLat], // bottom-right
+            [minLng, minLat]  // bottom-left
+          ]
+        });
+
+        map.addLayer({
+          id: 'cdl-raster-full',
+          type: 'raster',
+          source: 'cdl-raster-full',
+          layout: { visibility: 'visible' },
+          paint: { 'raster-opacity': 0.7 }
+        }, map.getLayer('neighborhoodFarmDensity') ? 'neighborhoodFarmDensity' : undefined);
+
+        console.log('CDL raster layer added as image overlay');
+      } catch (error) {
+        console.error('Error loading CDL overlay:', error);
+        alert('Failed to load CDL raster overlay. Make sure cdl_full.png and cdl_bounds.json exist in the web directory.');
+        e.target.checked = false;
+      }
+    } else {
+      // Just toggle visibility
+      map.setLayoutProperty('cdl-raster-full', 'visibility', vis);
+    }
+  });
+}
+
+function setupLayerOrdering() {
+  // Remove existing listeners by cloning buttons
+  const upButtons = document.querySelectorAll('.layer-up');
+  const downButtons = document.querySelectorAll('.layer-down');
+
+  upButtons.forEach(btn => {
+    const newBtn = btn.cloneNode(true);
+    btn.replaceWith(newBtn);
+    newBtn.addEventListener('click', () => {
+      const layerId = newBtn.dataset.layer;
+      const idx = layerOrder.indexOf(layerId);
+      if (idx > 0) {
+        [layerOrder[idx - 1], layerOrder[idx]] = [layerOrder[idx], layerOrder[idx - 1]];
+        applyLayerOrder();
+      }
+    });
+  });
+
+  document.querySelectorAll('.layer-down').forEach(btn => {
+    const newBtn = btn.cloneNode(true);
+    btn.replaceWith(newBtn);
+    newBtn.addEventListener('click', () => {
+      const layerId = newBtn.dataset.layer;
+      const idx = layerOrder.indexOf(layerId);
+      if (idx < layerOrder.length - 1) {
+        [layerOrder[idx], layerOrder[idx + 1]] = [layerOrder[idx + 1], layerOrder[idx]];
+        applyLayerOrder();
+      }
+    });
+  });
+}
+
+function applyLayerOrder() {
+  // Move layers to match order array (first = bottom, last = top)
+  // Moving each to top in order results in correct stacking
+
+  if (allStatesMode) {
+    // In all-states mode, apply ordering to each state's layers
+    for (let i = 0; i < layerOrder.length; i++) {
+      const baseLayerId = layerOrder[i];
+      // Apply to each loaded state
+      loadedStates.forEach(stateName => {
+        const stateLayerId = `${stateName}_${baseLayerId}`;
+        if (map.getLayer(stateLayerId)) {
+          map.moveLayer(stateLayerId);
+        }
+      });
+    }
+  } else {
+    // In single-state mode, use base layer IDs
+    for (let i = 0; i < layerOrder.length; i++) {
+      const layerId = layerOrder[i];
+      if (map.getLayer(layerId)) {
+        map.moveLayer(layerId);
+      }
+    }
+  }
+}
+
+function setupHoverToggleButton() {
+  const toggleBtn = document.getElementById('toggle-hover-button');
+  if (!toggleBtn) return;
+
+  const refreshState = () => {
+    toggleBtn.textContent = nonHospitalHoverEnabled
+      ? 'Disable hover on other layers'
+      : 'Enable hover on other layers';
+    toggleBtn.setAttribute('aria-pressed', nonHospitalHoverEnabled);
+    toggleBtn.classList.toggle('active', nonHospitalHoverEnabled);
+
+    if (!nonHospitalHoverEnabled) {
+      if (farmPopup) farmPopup.remove();
+      if (farmshedPopup) farmshedPopup.remove();
+      if (popPopup) popPopup.remove();
+      map.getCanvas().style.cursor = '';
+    }
+  };
+
+  refreshState();
+
+  toggleBtn.addEventListener('click', () => {
+    nonHospitalHoverEnabled = !nonHospitalHoverEnabled;
+    refreshState();
+  });
+}
+
+function addPopups() {
+  const hospitalPopup = new maplibregl.Popup({
+    closeButton: true,
+    closeOnClick: false,
+    maxWidth: '300px'
+  });
+
+  farmPopup = new maplibregl.Popup({
+    closeButton: false,
+    closeOnClick: false,
+    maxWidth: 'none',
+    offset: [0, -10]
+  });
+
+  farmshedPopup = new maplibregl.Popup({
+    closeButton: false,
+    closeOnClick: false,
+    maxWidth: 'none',
+    offset: [0, -10]
+  });
+
+  popPopup = new maplibregl.Popup({
+    closeButton: false,
+    closeOnClick: false,
+    maxWidth: 'none',
+    offset: [0, -10]
+  });
+
+  // Single-state mode - hospitals layer
+  map.on('click', 'hospitals', (e) => {
+    const props = e.features[0].properties;
+    const score = props.farmshed_score ? parseFloat(props.farmshed_score).toFixed(1) : 'N/A';
+    hospitalPopup
+      .setLngLat(e.lngLat)
+      .setHTML(`
+        <strong style="font-size: 1.1em;">${props.name || 'Hospital'}</strong><br/>
+        <strong>Farmshed Score:</strong> ${score}<br/>
+        <strong>Category:</strong> ${props.farmshed_category || 'N/A'}<br/>
+        <strong>Type:</strong> ${props.hospital_type || 'N/A'}
+      `)
+      .addTo(map);
+  });
+
+  map.on('mouseenter', 'hospitals', () => {
+    map.getCanvas().style.cursor = 'pointer';
+  });
+
+  map.on('mouseleave', 'hospitals', () => {
+    map.getCanvas().style.cursor = '';
+  });
+
+  // All-states mode - handle each state's hospital layer
+  loadedStates.forEach(stateName => {
+    const hospitalLayerId = `${stateName}_hospitals`;
+
+    map.on('click', hospitalLayerId, (e) => {
+      const props = e.features[0].properties;
+      const score = props.farmshed_score ? parseFloat(props.farmshed_score).toFixed(1) : 'N/A';
+      const stateDisplay = stateName.replace('_', ' ').replace(/\b\w/g, l => l.toUpperCase());
+      hospitalPopup
+        .setLngLat(e.lngLat)
+        .setHTML(`
+          <strong style="font-size: 1.1em;">${props.name || 'Hospital'}</strong><br/>
+          <strong>State:</strong> ${stateDisplay}<br/>
+          <strong>Farmshed Score:</strong> ${score}<br/>
+          <strong>Category:</strong> ${props.farmshed_category || 'N/A'}<br/>
+          <strong>Type:</strong> ${props.hospital_type || 'N/A'}
+        `)
+        .addTo(map);
+    });
+
+    map.on('mouseenter', hospitalLayerId, () => {
+      map.getCanvas().style.cursor = 'pointer';
+    });
+
+  map.on('mouseleave', hospitalLayerId, () => {
+      map.getCanvas().style.cursor = '';
+    });
+  });
+
+  map.on('mouseenter', 'neighborhoodFarmDensity', (e) => {
+    if (!nonHospitalHoverEnabled) {
+      map.getCanvas().style.cursor = '';
+      return;
+    }
+    map.getCanvas().style.cursor = 'pointer';
+    const p = e.features[0].properties;
+    farmPopup
+      .setLngLat(e.lngLat)
+      .setHTML(`
+        <strong>Neighborhood Farm Density</strong><br/>
+        Score: ${p.neighborhood_farm_score ? p.neighborhood_farm_score.toFixed(1) : 'N/A'}<br/>
+        Raw Density: ${p.neighborhood_farm_density ? p.neighborhood_farm_density.toFixed(4) : 'N/A'}<br/>
+        Ag Coverage: ${p.AgCropAreaFrac ? (p.AgCropAreaFrac * 100).toFixed(1) : 'N/A'}%<br/>
+        Population: ${p.pop ? p.pop.toLocaleString() : 'N/A'}
+      `)
+      .addTo(map);
+  });
+
+  map.on('mouseleave', 'neighborhoodFarmDensity', () => {
+    map.getCanvas().style.cursor = '';
+    if (farmPopup) farmPopup.remove();
+  });
+
+  map.on('mouseenter', 'farmshedAccessibility', (e) => {
+    if (!nonHospitalHoverEnabled) {
+      map.getCanvas().style.cursor = '';
+      return;
+    }
+    map.getCanvas().style.cursor = 'pointer';
+    const p = e.features[0].properties;
+    farmshedPopup
+      .setLngLat(e.lngLat)
+      .setHTML(`
+        <strong>Farmshed Accessibility</strong><br/>
+        Category: ${p.farmshed_category || 'N/A'}<br/>
+        Score: ${p.farmshed_accessibility || 'N/A'}<br/>
+        Pop Density: ${p.pop_density ? Math.round(p.pop_density).toLocaleString() : 'N/A'}/km²<br/>
+        Farm Score: ${p.neighborhood_farm_score ? p.neighborhood_farm_score.toFixed(1) : 'N/A'}<br/>
+        Population: ${p.pop ? p.pop.toLocaleString() : 'N/A'}
+      `)
+      .addTo(map);
+  });
+
+  map.on('mouseleave', 'farmshedAccessibility', () => {
+    map.getCanvas().style.cursor = '';
+    if (farmshedPopup) farmshedPopup.remove();
+  });
+
+  map.on('mouseenter', 'population', (e) => {
+    if (!nonHospitalHoverEnabled) {
+      map.getCanvas().style.cursor = '';
+      return;
+    }
+    map.getCanvas().style.cursor = 'pointer';
+    const p = e.features[0].properties;
+    popPopup
+      .setLngLat(e.lngLat)
+      .setHTML(`
+        <strong>Population Density</strong><br/>
+        Density: ${p.pop_density ? Math.round(p.pop_density).toLocaleString() : 'N/A'}/km²<br/>
+        Population: ${p.pop ? p.pop.toLocaleString() : 'N/A'}<br/>
+        Area: ${p.area_km2 ? p.area_km2.toFixed(2) : 'N/A'} km²
+      `)
+      .addTo(map);
+  });
+
+  map.on('mouseleave', 'population', () => {
+    map.getCanvas().style.cursor = '';
+    if (popPopup) popPopup.remove();
+  });
+}
+
+function renderLegend(type) {
+  const legend = document.getElementById('legend');
+  legend.innerHTML = '';
+  let items = [];
+
+  if (type === 'neighborhoodFarmDensity') {
+    items = [
+      { color: '#08306b', label: '80-100 (Very High)' },
+      { color: '#08519c', label: '60-80' },
+      { color: '#2171b5', label: '40-60' },
+      { color: '#4292c6', label: '30-40' },
+      { color: '#6baed6', label: '20-30' },
+      { color: '#9ecae1', label: '10-20' },
+      { color: '#c6dbef', label: '5-10' },
+      { color: '#deebf7', label: '1-5' },
+      { color: '#f7fbff', label: '0-1' }
+    ];
+    legend.innerHTML = '<h3>Neighborhood Farm Density</h3><p class="legend-desc">Includes focal block + 25% of neighboring blocks. Captures farm clustering.</p>';
+  } else if (type === 'farmshedAccessibility') {
+    items = [
+      { color: '#006d2c', label: 'High (75-100)' },
+      { color: '#c7e9b4', label: 'Med-High (50-75)' },
+      { color: '#7fcdbb', label: 'Med-Low (25-50)' },
+      { color: '#2171b5', label: 'Low (10-25)' },
+      { color: '#08306b', label: 'Minimal (1-10)' },
+      { color: '#d9d9d9', label: 'None (0)' }
+    ];
+    legend.innerHTML = '<h3>Farmshed Accessibility</h3><p class="legend-desc">Likelihood of local food sourcing. Balances farm density with population. Gray = insufficient farms (<2% threshold).</p>';
+  } else if (type === 'population') {
+    items = [
+      { color: '#a63603', label: '12,000+' },
+      { color: '#e6550d', label: '8,000-12,000' },
+      { color: '#fd8d3c', label: '4,000-8,000' },
+      { color: '#fdae6b', label: '2,000-4,000' },
+      { color: '#fdd0a2', label: '1,000-2,000' },
+      { color: '#fee6ce', label: '500-1,000' },
+      { color: '#fff5eb', label: '<500' }
+    ];
+    legend.innerHTML = '<h3>Population Density</h3><p class="legend-desc">People per km² by census block group</p>';
+  }
+
+  items.forEach(it => {
+    const row = document.createElement('div');
+    row.className = 'legend-row';
+    row.innerHTML = `<span class="swatch" style="background:${it.color}"></span>${it.label}`;
+    legend.appendChild(row);
+  });
+}
+
+// Initialize app on load
+map.on('load', () => {
+  initializeApp();
+  setupHoverToggleButton();
+});

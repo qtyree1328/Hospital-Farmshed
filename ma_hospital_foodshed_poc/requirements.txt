@@ -1,0 +1,14 @@
+geopandas
+shapely
+pyproj
+rasterio
+rioxarray
+numpy
+pandas
+requests
+tqdm
+h3
+folium
+mapclassify
+scipy
+pyogrio

@@ -1,0 +1,221 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Hospital Foodshed Analysis</title>
+  <link href="https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.css" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://unpkg.com/@turf/turf@6/turf.min.js"></script>
+</head>
+<body>
+  <header id="site-header">
+    <div class="header-container">
+      <div class="site-branding">
+        <h1 class="site-title">Hospital Farmshed</h1>
+        <p class="site-tagline">Northeast U.S. Local Food Sourcing Analysis</p>
+      </div>
+      <nav class="site-nav">
+        <a href="index.html" class="nav-link active">Map</a>
+        <a href="methods.html" class="nav-link">Methods</a>
+        <a href="https://tyreespatial.com" target="_blank" class="nav-link">About TyreeSpatial</a>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Loading spinner overlay -->
+  <div id="loading-overlay" class="loading-overlay hidden">
+    <div class="spinner"></div>
+    <span class="loading-text">Loading layer...</span>
+  </div>
+
+  <div id="sidebar">
+    <h2>Hospital Foodshed Analysis</h2>
+    <p class="intro">Analyzing local food sourcing potential and hospital access to farmshed resources.</p>
+
+    <div class="state-selector">
+      <label for="state-select">State:</label>
+      <select id="state-select">
+        <option value="">Loading...</option>
+      </select>
+    </div>
+
+    <div class="normalization-toggle">
+      <label>Score Normalization:</label>
+      <div class="toggle-buttons">
+        <button id="norm-national" class="norm-btn active" title="Compare scores across all states using fixed national benchmarks">National</button>
+        <button id="norm-state" class="norm-btn" title="Scores normalized within the selected state only">State</button>
+      </div>
+      <p class="norm-description" id="norm-description">National: Compare across all states</p>
+    </div>
+
+    <h3>Map Layers</h3>
+    <div class="layer-item">
+      <div class="toggle"><input type="checkbox" id="toggle-scale"> Scale (Acreage)</div>
+      <div class="layer-controls">
+        <button class="layer-up" data-layer="scale">▲</button>
+        <button class="layer-down" data-layer="scale">▼</button>
+      </div>
+    </div>
+
+    <div class="layer-item">
+      <div class="toggle"><input type="checkbox" id="toggle-diversity"> Diversity (Products)</div>
+      <div class="layer-controls">
+        <button class="layer-up" data-layer="diversity">▲</button>
+        <button class="layer-down" data-layer="diversity">▼</button>
+      </div>
+    </div>
+
+    <div class="layer-item">
+      <div class="toggle"><input type="checkbox" id="toggle-quality"> Quality (Organic/Regen)</div>
+      <div class="layer-controls">
+        <button class="layer-up" data-layer="quality">▲</button>
+        <button class="layer-down" data-layer="quality">▼</button>
+      </div>
+    </div>
+
+    <div class="layer-item">
+      <div class="toggle"><input type="checkbox" id="toggle-accessibility"> Accessibility (CSA/Markets)</div>
+      <div class="layer-controls">
+        <button class="layer-up" data-layer="accessibility">▲</button>
+        <button class="layer-down" data-layer="accessibility">▼</button>
+      </div>
+    </div>
+
+    <div class="layer-item">
+      <div class="toggle"><input type="checkbox" id="toggle-combined-farmshed"> Combined Farmshed</div>
+      <div class="layer-controls">
+        <button class="layer-up" data-layer="combinedFarmshed">▲</button>
+        <button class="layer-down" data-layer="combinedFarmshed">▼</button>
+      </div>
+    </div>
+
+    <div class="layer-item">
+      <div class="toggle"><input type="checkbox" id="toggle-organic-points"> Organic / Regenerative Points</div>
+    </div>
+
+    <div class="layer-item">
+      <div class="toggle"><input type="checkbox" id="toggle-all-farms"> All Farm Points (sized by products)</div>
+    </div>
+
+    <div class="layer-item">
+      <div class="toggle"><input type="checkbox" id="toggle-csa-markets"> CSA / Farmers Market Points</div>
+    </div>
+
+    <div class="layer-item">
+      <div class="toggle"><input type="checkbox" id="toggle-population"> Population Density</div>
+      <div class="layer-controls">
+        <button class="layer-up" data-layer="population">▲</button>
+        <button class="layer-down" data-layer="population">▼</button>
+      </div>
+    </div>
+
+    <div class="layer-item">
+      <div class="toggle"><input type="checkbox" id="toggle-cdl"> CDL Cropland (Raw)</div>
+      <div class="layer-controls">
+        <span style="font-size: 0.8em; color: #666;">30m USDA</span>
+      </div>
+    </div>
+
+    <button id="toggle-hover-button" class="hover-toggle-btn" aria-pressed="false">
+      Enable hover on other layers
+    </button>
+
+    <div class="methods">
+      <h3>About</h3>
+      <p>This tool visualizes hospital access to local agricultural foodsheds using USDA crop data, population demographics, and spatial analysis.</p>
+
+      <p><strong><a href="methods.html" target="_blank" style="color: #3498db; text-decoration: none;">📖 View Complete Methodology →</a></strong></p>
+
+      <p style="font-size: 0.9em; color: #666; margin-top: 10px;">
+        Includes flowcharts, mathematical equations, data sources, and detailed explanations of all calculations.
+      </p>
+    </div>
+
+    <div class="footer">
+      <p style="font-size: 0.85em; color: #888; margin-top: 20px; padding-top: 15px; border-top: 1px solid #ddd;">
+        <strong>Created by <a href="https://tyreespatial.com" target="_blank" style="color: #3498db;">TyreeSpatial</a></strong><br>
+        For questions or collaborations: tyreespatial@tyreespatial.com<br>
+        © 2024 TyreeSpatial
+      </p>
+    </div>
+  </div>
+  <div id="map"></div>
+
+  <!-- Legend (Bottom Middle) -->
+  <div id="legend"></div>
+
+  <!-- Hospital Control Panel (Top Right) -->
+  <div id="hospital-panel" class="hospital-panel">
+    <div class="panel-header" id="hospital-panel-header">
+      <div class="header-left">
+        <span class="panel-icon">🏥</span>
+        <h3>Hospitals</h3>
+      </div>
+      <div class="panel-controls">
+        <label class="toggle-switch">
+          <input type="checkbox" id="toggle-hospitals" checked>
+          <span class="toggle-slider"></span>
+        </label>
+        <button class="collapse-btn" id="collapse-hospital-panel">
+          <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
+            <path d="M2 4L6 8L10 4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="panel-content" id="hospital-panel-content">
+      <div class="control-group">
+        <label>Parameter</label>
+        <select id="hospital-parameter">
+          <option value="farmshed_score">🌾 Combined Farmshed</option>
+          <option value="scale_score">📏 Scale (Acreage)</option>
+          <option value="diversity_score">🥬 Diversity (Products)</option>
+          <option value="quality_score">🌱 Quality (Organic/Regen)</option>
+          <option value="accessibility_score">🚜 Accessibility (CSA/Markets)</option>
+          <option value="rating">⭐ CMS Quality Rating</option>
+        </select>
+      </div>
+
+      <div class="control-group">
+        <label>Hospital Type</label>
+        <select id="hospital-type-filter">
+          <option value="all">All Types</option>
+          <option value="Acute Care Hospitals">Acute Care</option>
+          <option value="Critical Access Hospitals">Critical Access</option>
+          <option value="Childrens">Children's</option>
+          <option value="Psychiatric">Psychiatric</option>
+          <option value="Long-term">Long-term</option>
+          <option value="Acute Care - Veterans Administration">VA Hospitals</option>
+          <option value="Acute Care - Department of Defense">DoD Hospitals</option>
+          <option value="Rural Emergency Hospital">Rural Emergency</option>
+        </select>
+      </div>
+
+      <div class="control-group">
+        <label>Color Scheme</label>
+        <select id="hospital-color-ramp">
+          <option value="red-green">Red → Green</option>
+          <option value="spectral">Spectral</option>
+          <option value="rdylbu">Red → Blue</option>
+          <option value="rdylgn">Red → Yellow → Green</option>
+          <option value="viridis">Viridis</option>
+        </select>
+      </div>
+
+      <div class="control-group">
+        <label>Circle Size</label>
+        <canvas id="size-plot" width="260" height="110"></canvas>
+      </div>
+
+      <div class="legend-section">
+        <label>Legend</label>
+        <div id="hospital-legend"></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

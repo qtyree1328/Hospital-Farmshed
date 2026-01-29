@@ -1,0 +1,41 @@
+# macOS
+.DS_Store
+
+# Python virtual environment
+.venv/
+__pycache__/
+*.pyc
+
+# IDE
+.claude/
+.vscode/
+.idea/
+
+# Raw data (large files - keep locally, not in git)
+ma_hospital_foodshed_poc/data_raw/2024_10m_cdls/
+
+# Intermediate processing files
+ma_hospital_foodshed_poc/data_intermediate/
+
+# Archived files
+Archived/
+
+# Intermediate GeoJSON outputs (used to generate density layers, not for visualization)
+**/farm_polygons_human_food.geojson
+
+# Massachusetts-specific intermediate files
+**/weighted_farm_polygons.geojson
+**/weighted_farm_polygons_organic.geojson
+**/healthy_farmshed_accessibility.geojson
+**/farmshed_accessibility.geojson
+**/organic_farmshed_accessibility.geojson
+**/neighborhood_organic_density.geojson
+**/neighborhood_farm_density.geojson
+**/blockgroup_organic_farm_density.geojson
+**/blockgroup_farm_score.geojson
+**/organic_farm_features.geojson
+**/organic_farm_points.geojson
+
+# Large raster files
+*.tif
+*.tif.ovr
